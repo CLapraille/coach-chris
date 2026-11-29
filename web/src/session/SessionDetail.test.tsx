@@ -133,3 +133,43 @@ it('Annoter dans Garmin : effort et ressenti choisis, notes inchangées non envo
   expect(await screen.findByText('Rien à modifier')).toBeTruthy();
   expect(posts).toEqual([{ type: 'garmin.annotate', activityId: '1', changes: { rpe: 4, feel: 75 } }]);
 });
+
+it('plan Claude : séance faite sans montre, marquée faite au jour choisi (D182)', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-10-08T10:00:00Z'));
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const view: SessionView = {
+    ...VIEW,
+    session: { ...run, key: 'opt', sport: 'other', status: 'todo', day: '2026-10-07' },
+    activity: null,
+    deviation: null,
+    claude: {
+      id: 'opt',
+      date: '2026-10-07',
+      role: 'optionnelle',
+      variants: [{ sport: 'mobilite', titre: 'Mobilité', dureeMin: 20, corps: [] }],
+    },
+  };
+  delete view.session.match;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    calls.push({ url, ...(init && { init }) });
+    return Response.json(view);
+  });
+  render(<SessionDetail sessionKey="opt" onBack={() => {}} />);
+  const select = await screen.findByRole('combobox', { name: 'Jour où la séance a été faite' });
+  // Jour prévu par défaut, jamais dans le futur.
+  expect((select as HTMLSelectElement).value).toBe('2026-10-07');
+  expect([...select.querySelectorAll('option')].map((o) => o.value)).toEqual([
+    '2026-10-08',
+    '2026-10-07',
+    '2026-10-06',
+    '2026-10-05',
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Marquer faite' }));
+  await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith('/done'))).toBe(true));
+  expect(calls.find((c) => c.url.endsWith('/done'))).toMatchObject({
+    url: '/api/calendar/week/2026-10-05/done',
+    init: { method: 'PUT', body: JSON.stringify({ sessionKey: 'opt', day: '2026-10-07' }) },
+  });
+  vi.useRealTimers();
+});

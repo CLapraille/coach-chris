@@ -66,6 +66,11 @@ export function Week({
     });
   const unlink = (sessionKey: string) =>
     call(`/calendar/week/${week.start}/links/${encodeURIComponent(sessionKey)}`, { method: 'DELETE' });
+  // Plan Claude : séance faite sans montre, marquée faite à la main (D182).
+  const doneDays =
+    week.plan?.source === 'claude' ? week.days.map((d) => d.day).filter((d) => d <= today) : [];
+  const markDone = (sessionKey: string, day: string) =>
+    call(`/calendar/week/${week.start}/done`, { method: 'PUT', body: JSON.stringify({ sessionKey, day }) });
   const check = (day: string, slot: Slot, done: boolean) =>
     call(`/mobility/log/${day}/${slot}`, { method: 'PUT', body: JSON.stringify({ done }) });
 
@@ -115,6 +120,10 @@ export function Week({
             Non faite{unplaced.length > 1 ? 's' : ''} : {unplaced.map(sessionLabel).join(', ')}
           </span>
         )}
+        {doneDays.length > 0 &&
+          unplaced.map((s) => (
+            <DoneSelect key={s.key} s={s} days={doneDays} onDone={(d) => void markDone(s.key, d)} />
+          ))}
         {error && (
           <span className="warn" role="alert">
             {error}
@@ -183,6 +192,8 @@ export function Week({
                       draggable={editable}
                       days={openDays}
                       onMove={(d) => void move(s.key, d)}
+                      doneDays={doneDays}
+                      onDone={(d) => void markDone(s.key, d)}
                     />
                   ),
                 )}
@@ -242,6 +253,7 @@ function DoneItem({
   const planned = plannedTotalS(s);
   const ratio = activity && planned ? activity.durationS / planned - 1 : 0;
   const isOver = ratio > OVER;
+  const withoutWatch = s.match?.method === 'manual' && !s.match.activityId;
   const meta = activity
     ? [
         `${minSec(activity.durationS)} / ${minSec(planned)}`,
@@ -249,7 +261,7 @@ function DoneItem({
       ]
         .filter(Boolean)
         .join(' · ')
-    : `${s.durationMin} min · validée sans montre`;
+    : `${s.durationMin} min · ${withoutWatch ? 'faite sans montre' : 'validée sans montre'}`;
   return (
     <div className="it done" style={{ '--c': SPORT_COLOR[s.sport] } as React.CSSProperties}>
       <div className="t">
@@ -261,9 +273,9 @@ function DoneItem({
       <div className="m">{meta}</div>
       {s.match?.method === 'manual' && (
         <div className="it-link">
-          <span className="faint">rattachée à la main</span>
+          <span className="faint">{withoutWatch ? 'marquée faite à la main' : 'rattachée à la main'}</span>
           <button type="button" className="btn small" onClick={onUnlink}>
-            Détacher
+            {withoutWatch ? 'Annuler' : 'Détacher'}
           </button>
         </div>
       )}
@@ -277,12 +289,17 @@ function PlanItem({
   days,
   onMove,
   onOpen,
+  doneDays,
+  onDone,
 }: {
   s: WeekSession;
   onOpen: (key: string) => void;
   draggable: boolean;
   days: string[];
   onMove: (day: string) => void;
+  /** Jours où la séance peut être marquée faite sans montre (plan Claude, D182) ; vide sinon. */
+  doneDays: string[];
+  onDone: (day: string) => void;
 }) {
   const [drop, setDrop] = useState(false);
   return (
@@ -321,7 +338,27 @@ function PlanItem({
           ))}
         </select>
       )}
+      {doneDays.length > 0 && <DoneSelect s={s} days={doneDays} onDone={onDone} />}
     </div>
+  );
+}
+
+/** Séance faite sans montre (D182) : on choisit le jour où elle a été faite, la veille par défaut ou avant. */
+function DoneSelect({ s, days, onDone }: { s: WeekSession; days: string[]; onDone: (day: string) => void }) {
+  return (
+    <select
+      className="it-link-select"
+      aria-label={`Marquer ${sessionLabel(s)} faite sans montre`}
+      value=""
+      onChange={(e) => e.target.value && onDone(e.target.value)}
+    >
+      <option value="">Faite sans montre…</option>
+      {[...days].reverse().map((d) => (
+        <option key={d} value={d}>
+          {weekdayShort(d)}
+        </option>
+      ))}
+    </select>
   );
 }
 

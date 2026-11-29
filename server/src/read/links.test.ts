@@ -83,3 +83,36 @@ it('rattacher puis détacher une activité hors plan (D177)', async () => {
   expect(unlinked.json().offPlan.map((a: { id: string }) => a.id)).toEqual(['555']);
   await app.close();
 });
+
+it('marquer faite sans montre puis annuler (D182)', async () => {
+  const store = new MemoryStore();
+  await importPlan(store, PLAN, { now: NOW });
+  const sync = { ensureFresh: async () => {} } as unknown as Sync;
+  const app = buildApp({ store, sync, clock: { today: () => '2026-11-27', now: () => NOW } });
+  const url = '/api/calendar/week/2026-11-23/done';
+  const key = '2026-11-23#0#facile';
+
+  const done = await app.inject({ method: 'PUT', url, payload: { sessionKey: key, day: '2026-11-25' } });
+  expect(done.statusCode).toBe(200);
+  const s = done.json().sessions.find((x: { key: string }) => x.key === key);
+  expect(s).toMatchObject({ status: 'done', match: { method: 'manual', day: '2026-11-25' } });
+  expect(s.match.activityId).toBeUndefined();
+
+  // Jamais dans le futur, ni hors de la semaine.
+  for (const day of ['2026-11-28', '2026-11-20']) {
+    expect((await app.inject({ method: 'PUT', url, payload: { sessionKey: key, day } })).statusCode).toBe(
+      409,
+    );
+  }
+  expect(
+    (await app.inject({ method: 'PUT', url, payload: { sessionKey: 'inconnue', day: '2026-11-25' } }))
+      .statusCode,
+  ).toBe(409);
+
+  const undone = await app.inject({
+    method: 'DELETE',
+    url: `/api/calendar/week/2026-11-23/links/${encodeURIComponent(key)}`,
+  });
+  expect(undone.json().sessions.find((x: { key: string }) => x.key === key).status).toBe('todo');
+  await app.close();
+});

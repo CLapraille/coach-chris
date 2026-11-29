@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { S2_ACTIVITIES, S2_DETAILS, S2_WEEK } from '../fixtures/campus-s2.ts';
 import { fromCampusWeek } from './campus.ts';
-import { activitySport, matchWeek, type Activity } from './matching.ts';
+import { activitySport, matchWeek, withoutWatch, withoutWatchDay, type Activity } from './matching.ts';
 
 const sessions = fromCampusWeek(S2_WEEK, S2_DETAILS);
 const [r1, c1, c2] = sessions;
@@ -137,6 +137,19 @@ describe('matchWeek, règles', () => {
     expect(manual.offPlan).toEqual([]);
     // Lien vers une activité inconnue : ignoré.
     expect(matchWeek([renfo('mer', '2026-11-25')], [], { mer: 'x' }).matches).toEqual([]);
+  });
+
+  it('séance faite sans montre : faite le jour donné, sans activité, qui reste libre (D182)', () => {
+    const optionnelle = { ...c2!, key: 'opt', sport: 'other' as const, durationMin: 20, day: '2026-11-28' };
+    const acts = [run('t', '2026-11-28 10:00:00', 30)];
+    const { matches, offPlan } = matchWeek([optionnelle], acts, { opt: withoutWatch('2026-11-27') });
+    expect(matches).toEqual([
+      expect.objectContaining({ sessionKey: 'opt', day: '2026-11-27', method: 'manual', confidence: 'sure' }),
+    ]);
+    expect(matches[0]!.activityId).toBeUndefined();
+    expect(offPlan.map((a) => a.id)).toEqual(['t']);
+    expect(withoutWatchDay('sans-montre:pas-un-jour')).toBeUndefined();
+    expect(withoutWatchDay('12345')).toBeUndefined();
   });
 
   it('la durée prévue inclut l’échauffement et le retour au calme (D178)', () => {
