@@ -34,7 +34,7 @@ import { acceptBlock, BlockError, mobilityView, saveTests, setRoutineLog } from 
 import { sessionView } from './read/session.ts';
 import { dataStatus } from './read/status.ts';
 import { todayView } from './read/today.ts';
-import { removeLink, setLink } from './read/links.ts';
+import { removeLink, setLink, setWithoutWatch } from './read/links.ts';
 import { moveInWeek, PlacementError, resetWeek, weekData, weekView } from './read/week.ts';
 import type { McpCaller } from './mcp/client.ts';
 import type { Store } from './store/store.ts';
@@ -201,6 +201,31 @@ export function buildApp(deps?: AppDeps): FastifyInstance {
     }
     await setLink(store, week, b.data.sessionKey, b.data.activityId, clock.now());
     return weekView(store, week, clock.today());
+  });
+
+  // Séance du plan Claude faite sans montre (D182) : marquée faite tel jour, sans activité Garmin.
+  app.put('/api/calendar/week/:start/done', async (req, reply) => {
+    const p = z.object({ start: day }).safeParse(req.params);
+    const b = z
+      .object({ sessionKey: z.string().min(1), day })
+      .strict()
+      .safeParse(req.body);
+    if (!p.success || !b.success) return reply.code(400).send({ error: 'séance ou jour invalide' });
+    const week = mondayOf(p.data.start);
+    const today = clock.today();
+    if (mondayOf(b.data.day) !== week || b.data.day > today) {
+      return reply.code(409).send({ error: 'Le jour doit être dans cette semaine, et pas dans le futur' });
+    }
+    const { view } = await weekData(store, week, today);
+    if (view.plan?.source !== 'claude') {
+      return reply.code(409).send({ error: 'Les séances Campus se valident dans Campus' });
+    }
+    const session = view.sessions.find((s) => s.key === b.data.sessionKey);
+    if (!session || session.status === 'skipped') {
+      return reply.code(409).send({ error: 'Séance introuvable dans cette semaine' });
+    }
+    await setWithoutWatch(store, week, b.data.sessionKey, b.data.day, clock.now());
+    return weekView(store, week, today);
   });
 
   app.delete('/api/calendar/week/:start/links/:sessionKey', async (req, reply) => {

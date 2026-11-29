@@ -1,5 +1,6 @@
 import {
   FEEL_LABEL,
+  addDays,
   FEEL_VALUES,
   type ActionRequest,
   type ActivityDetail,
@@ -14,7 +15,7 @@ import { useState } from 'react';
 import { PlanSourceTag } from '../PlanSource.tsx';
 import { ClaudePlan } from './ClaudePlan.tsx';
 import { ActionDialog } from '../actions/ActionDialog.tsx';
-import { useApi } from '../api.ts';
+import { api, useApi } from '../api.ts';
 import {
   SPORT_COLOR,
   SPORT_LABEL,
@@ -95,7 +96,9 @@ function Detail({ view, onBack, reload }: { view: SessionView; onBack: () => voi
   const fromClaude = !!view.claude;
   const badge = fromClaude
     ? s.match
-      ? { cls: 'ok', text: 'Faite · activité Garmin rattachée' }
+      ? s.match.activityId
+        ? { cls: 'ok', text: 'Faite · activité Garmin rattachée' }
+        : { cls: 'ok', text: 'Faite sans montre' }
       : { cls: '', text: 'À faire' }
     : s.status === 'done'
       ? { cls: 'ok', text: 'Faite · validée dans Campus' }
@@ -164,7 +167,9 @@ function Detail({ view, onBack, reload }: { view: SessionView; onBack: () => voi
               ? `Activité rattachée, mais son détail n'a pas pu être lu : ${view.activityError}`
               : s.status === 'done' && !fromClaude
                 ? 'Séance validée dans Campus sans activité Garmin : pas de mesure à comparer.'
-                : 'Pas encore faite.'}
+                : fromClaude && s.match
+                  ? 'Séance faite sans montre : pas de mesure à comparer.'
+                  : 'Pas encore faite.'}
             {view.description && ` ${view.description}`}
           </p>
         )}
@@ -205,7 +210,10 @@ function Detail({ view, onBack, reload }: { view: SessionView; onBack: () => voi
         </header>
         <div className="acts">
           {view.claude ? (
-            <ClaudeAct view={view} content={view.claude} onAct={setAction} />
+            <>
+              <ClaudeAct view={view} content={view.claude} onAct={setAction} />
+              <WithoutWatchAct view={view} onChanged={reload} />
+            </>
           ) : (
             <>
               <CampusAct view={view} onAct={setAction} />
@@ -625,6 +633,92 @@ function CampusAct({ view, onAct }: { view: SessionView; onAct: OnAct }) {
       >
         Valider dans Campus
       </button>
+    </div>
+  );
+}
+
+/**
+ * Plan Claude, séance faite sans montre (D182) : rien à rattacher, on la marque faite tel jour de sa semaine
+ * (jamais dans le futur). Une activité Garmin rattachée ensuite à la séance remplace la marque.
+ */
+function WithoutWatchAct({ view, onChanged }: { view: SessionView; onChanged: () => void }) {
+  const s = view.session;
+  const today = parisDay(new Date().toISOString());
+  const days = Array.from({ length: 7 }, (_, i) => addDays(view.weekStart, i)).filter((d) => d <= today);
+  const [day, setDay] = useState(() => (s.day && s.day <= today ? s.day : days.at(-1)) ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const marked = s.match?.method === 'manual' && !s.match.activityId;
+  if (s.match && !marked) return null;
+  if (!marked && !days.length) return null;
+  const run = async (path: string, init: RequestInit) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(path, init);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="act">
+      <h3>Faite sans montre</h3>
+      {marked ? (
+        <>
+          <p>Marquée faite à la main le {shortDate(s.match!.day)}.</p>
+          <button
+            className="btn"
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void run(`/calendar/week/${view.weekStart}/links/${encodeURIComponent(s.key)}`, {
+                method: 'DELETE',
+              })
+            }
+          >
+            Annuler
+          </button>
+        </>
+      ) : (
+        <>
+          <p>
+            Séance faite sans activité Garmin ? Marque-la faite : elle compte dans la semaine et dans le
+            bilan.
+          </p>
+          <select
+            aria-label="Jour où la séance a été faite"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+          >
+            {[...days].reverse().map((d) => (
+              <option key={d} value={d}>
+                {longDate(d)}
+              </option>
+            ))}
+          </select>{' '}
+          <button
+            className="btn"
+            type="button"
+            disabled={busy || !day}
+            onClick={() =>
+              void run(`/calendar/week/${view.weekStart}/done`, {
+                method: 'PUT',
+                body: JSON.stringify({ sessionKey: s.key, day }),
+              })
+            }
+          >
+            Marquer faite
+          </button>
+        </>
+      )}
+      {error && (
+        <p className="text-alert" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

@@ -24,6 +24,16 @@ export function activitySport(type: string): Sport {
   return ACTIVITY_SPORTS.find(([re]) => re.test(type))?.[1] ?? 'other';
 }
 
+/** Préfixe d'un rattachement « faite sans montre » (D182) : pas d'activité Garmin, seulement le jour. */
+export const WITHOUT_WATCH = 'sans-montre:';
+export const withoutWatch = (day: string) => `${WITHOUT_WATCH}${day}`;
+/** Jour d'un rattachement « faite sans montre », sinon `undefined` (c'est alors un identifiant d'activité). */
+export function withoutWatchDay(link: string): string | undefined {
+  if (!link.startsWith(WITHOUT_WATCH)) return undefined;
+  const day = link.slice(WITHOUT_WATCH.length);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
+}
+
 export const activityDay = (a: Activity): string => a.startLocal.slice(0, 10);
 
 export interface Match {
@@ -62,7 +72,10 @@ const dayGap = (a: string, b: string) => Math.round(Math.abs(Date.parse(a) - Dat
 export function matchWeek(
   sessions: PlannedSession[],
   activities: Activity[],
-  /** Rattachements faits à la main (D177), par clé de séance : ils passent avant toutes les règles. */
+  /**
+   * Rattachements faits à la main (D177), par clé de séance : ils passent avant toutes les règles. La valeur est
+   * l'identifiant de l'activité Garmin, ou `sans-montre:AAAA-MM-JJ` pour une séance faite sans montre (D182).
+   */
   links: Record<string, string> = {},
 ): WeekMatching {
   const used = new Set<string>();
@@ -76,6 +89,18 @@ export function matchWeek(
   // 0. Rattachements faits à la main (D177) : ils priment sur tout le reste.
   for (const s of sessions) {
     const id = links[s.key];
+    const day = id ? withoutWatchDay(id) : undefined;
+    if (day) {
+      linked.add(s.key);
+      matches.push({
+        sessionKey: s.key,
+        day,
+        method: 'manual',
+        confidence: 'sure',
+        reason: 'Marquée faite à la main, sans montre',
+      });
+      continue;
+    }
     const a = id ? byId.get(id) : undefined;
     if (!a || used.has(a.id)) continue;
     used.add(a.id);

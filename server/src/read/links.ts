@@ -1,8 +1,10 @@
+import { withoutWatch } from '@coach-chris/domain';
 import type { Doc, Store } from '../store/store.ts';
 
 /**
  * Rattachements faits à la main (D177) : partition `link` du conteneur `user`, un document par semaine (id = lundi),
- * clé de séance → identifiant de l'activité Garmin. Ils passent avant toutes les règles de rattachement.
+ * clé de séance → identifiant de l'activité Garmin, ou `sans-montre:AAAA-MM-JJ` pour une séance faite sans montre
+ * (D182). Ils passent avant toutes les règles de rattachement.
  */
 const KIND = 'link';
 type LinksDoc = Doc & { kind: typeof KIND; week: string; links: Record<string, string> };
@@ -39,6 +41,19 @@ export async function setLink(
     Object.entries(await readLinks(store, week)).filter(([, id]) => id !== activityId),
   );
   links[sessionKey] = activityId;
+  await save(store, week, links, now);
+}
+
+/** Marque une séance faite sans montre, tel jour (D182) ; remplace un éventuel rattachement à une activité. */
+export async function setWithoutWatch(
+  store: Store,
+  week: string,
+  sessionKey: string,
+  day: string,
+  now: string,
+) {
+  const links = await readLinks(store, week);
+  links[sessionKey] = withoutWatch(day);
   await save(store, week, links, now);
 }
 

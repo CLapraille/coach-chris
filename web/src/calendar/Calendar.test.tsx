@@ -110,3 +110,24 @@ it('séance rattachée à la main : bouton Détacher (D177)', async () => {
     `/api/calendar/week/2026-10-05/links/${encodeURIComponent(week.sessions[0]!.key)}`,
   );
 });
+
+it('plan Claude : séance marquée faite sans montre, le jour choisi (D182)', async () => {
+  week.plan = { ...week.plan!, source: 'claude' };
+  render(<Calendar onOpenSession={() => {}} />);
+  const select = await screen.findByRole('combobox', { name: 'Marquer Renforcement S2-2 faite sans montre' });
+  // Jours passés et aujourd'hui (jeudi 8), du plus récent au plus ancien.
+  const options = [...select.querySelectorAll('option')].map((o) => o.value);
+  expect(options).toEqual(['', '2026-10-08', '2026-10-07', '2026-10-06', '2026-10-05']);
+  fireEvent.change(select, { target: { value: '2026-10-07' } });
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith('/done'))).toBe(true));
+  expect(calls.find((c) => c.url.endsWith('/done'))).toMatchObject({
+    url: '/api/calendar/week/2026-10-05/done',
+    init: { method: 'PUT', body: JSON.stringify({ sessionKey: 'k3', day: '2026-10-07' }) },
+  });
+});
+
+it('plan Campus : pas de « faite sans montre » (validation dans Campus)', async () => {
+  render(<Calendar onOpenSession={() => {}} />);
+  await screen.findByRole('heading', { name: 'Semaine du 5 octobre' });
+  expect(screen.queryByRole('combobox', { name: /faite sans montre/ })).toBeNull();
+});
