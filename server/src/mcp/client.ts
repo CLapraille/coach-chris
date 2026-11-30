@@ -37,6 +37,8 @@ export const ALLOWED_TOOLS: Record<McpName, ReadonlySet<string>> = {
     'get_weigh_ins',
     'get_devices',
     'get_device_last_used',
+    // Chaussures et leur kilométrage (D198), lecture seule.
+    'get_gear',
     'get_activity',
     'upload_workout',
     'schedule_workout',

@@ -121,3 +121,29 @@ describe('nuit : Body Battery au réveil et appréciation du sommeil (relevé du
     expect(garmin.wakeBodyBattery({ sleepBodyBattery: [] })).toBeUndefined();
   });
 });
+
+it('chaussures : paires de course actives, km et maximum réglé (D198)', () => {
+  expect(
+    garmin.shoes({
+      gear: [
+        {
+          name: 'Trail 1',
+          type: 'Shoes',
+          status: 'active',
+          date_begin: '2026-03-02T00:00:00',
+          is_default_for: ['Running'],
+          max_distance_km: 800,
+          stats: { total_activities: 61, total_distance_km: 512.4 },
+        },
+        { name: 'Vieille paire', type: 'Shoes', status: 'retired', stats: { total_distance_km: 900 } },
+        { name: 'Vélo', type: 'Bike', status: 'active' },
+        { full_name: 'Route 2', type: 'Shoes', status: 'active' },
+      ],
+    }),
+  ).toEqual([
+    { name: 'Trail 1', km: 512, maxKm: 800, runDefault: true, activities: 61, since: '2026-03-02' },
+    { name: 'Route 2', km: 0, maxKm: null, runDefault: false },
+  ]);
+  expect(garmin.shoes('No gear found.')).toEqual([]);
+  expect(garmin.shoes('Error retrieving gear: 500')).toBeNull();
+});

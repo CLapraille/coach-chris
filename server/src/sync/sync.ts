@@ -228,6 +228,14 @@ export class Sync {
     const device = garmin.device(await this.mcp.garmin.call('get_device_last_used'));
     if (device)
       await this.store.upsert('cache', { ...this.doc('garmin', 'garmin'), pk: 'device', ...device });
+    // Chaussures (D198) : une fois par jour, une réponse illisible garde le cache précédent.
+    const gear = await this.store.get<Doc>('cache', 'shoes', 'gear');
+    if (!gear || gear.fetchedAt.slice(0, 10) !== today) {
+      const list = garmin.shoes(
+        await this.mcp.garmin.call('get_gear', { include_stats: true }).catch(() => null),
+      );
+      if (list) await this.store.upsert('cache', { ...this.doc('shoes', 'garmin'), pk: 'gear', shoes: list });
+    }
     // Toute la fenêtre est relue quand le contenu d'une nuit a changé de version.
     const nightsFrom = state?.nightVersion === NIGHT_VERSION ? from : addDays(today, -(NIGHT_DAYS - 1));
     for (let day = nightsFrom; day <= today; day = addDays(day, 1)) {
