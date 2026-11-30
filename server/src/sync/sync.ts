@@ -2,6 +2,7 @@ import {
   addDays,
   mondayOf,
   type ActivityDetail,
+  type CachedActivity,
   type CampusSessionDetails,
   type CampusWeek,
   type Night,
@@ -47,6 +48,11 @@ const SCHEMA = 1;
 /** Version du contenu d'une nuit : 2 = Body Battery, stress, temps éveillé, récupération ;
  * 3 = Body Battery au réveil, appréciation du score de sommeil. */
 const NIGHT_VERSION = 3;
+/** Version des activités en cache : la changer relit les 12 dernières semaines une fois (D197 : dénivelé). */
+const ACTIVITY_VERSION = 2;
+const ACTIVITY_REREAD_WEEKS = 12;
+const ACTIVITY_PAGE_SIZE = 200;
+const MAX_ACTIVITY_PAGES = 10;
 /** Au plus loin, le plan est lu sur 12 semaines (un objectif Campus dure en général 8 semaines). */
 const MAX_WEEKS_AHEAD = 12;
 /** Erreur passagère (API indisponible, MCP qui démarre) : nouvel essai après 5 s puis 20 s (ARCHITECTURE §5). */
@@ -62,6 +68,7 @@ export interface SyncOptions {
 interface SyncState extends Doc {
   lastDay: string;
   nightVersion?: number;
+  activityVersion?: number;
   lastOkAt?: string;
 }
 
@@ -139,7 +146,7 @@ export class Sync {
         ...this.doc(`sync-state:${source}`, 'app'),
         kind: 'sync-state',
         lastDay: this.clock.today(),
-        ...(source === 'garmin' && { nightVersion: NIGHT_VERSION }),
+        ...(source === 'garmin' && { nightVersion: NIGHT_VERSION, activityVersion: ACTIVITY_VERSION }),
         lastOkAt: this.clock.now(),
       } satisfies SyncState);
       result = { source, outcome: 'ok', durationMs: Math.round(performance.now() - t0) };
@@ -171,13 +178,35 @@ export class Sync {
     return { id, source, fetchedAt: this.clock.now(), schemaVersion: SCHEMA };
   }
 
+  /**
+   * Activités d'une période, toutes pages lues (D197) : le serveur Garmin en renvoie au plus `page_size` par appel
+   * et signale la suite par `has_more`. Avant, seule la première page (100) était lue.
+   */
+  private async allActivities(start: string, end: string): Promise<CachedActivity[]> {
+    const out: CachedActivity[] = [];
+    for (let page = 0; page < MAX_ACTIVITY_PAGES; page++) {
+      const raw = await this.mcp.garmin.call('get_activities_by_date', {
+        start_date: start,
+        end_date: end,
+        page,
+        page_size: ACTIVITY_PAGE_SIZE,
+      });
+      out.push(...garmin.activities(raw));
+      if ((raw as { has_more?: boolean } | null)?.has_more !== true) break;
+    }
+    return out;
+  }
+
   private async garmin(state: SyncState | undefined): Promise<void> {
     const today = this.clock.today();
     // On reprend la veille du dernier passage : une activité ou une nuit peut arriver en retard sur Garmin.
     const from = state ? addDays(state.lastDay, -1) : addDays(mondayOf(today), -7 * HISTORY_WEEKS);
     const range = { start_date: from, end_date: today };
+    // Activités en cache d'une version antérieure : relues sur 12 semaines une fois (dénivelé, D197).
+    const actsFrom =
+      state && state.activityVersion !== ACTIVITY_VERSION ? addDays(today, -7 * ACTIVITY_REREAD_WEEKS) : from;
 
-    const acts = garmin.activities(await this.mcp.garmin.call('get_activities_by_date', range));
+    const acts = await this.allActivities(actsFrom < from ? actsFrom : from, today);
     for (const a of acts) {
       const day = a.startLocal.slice(0, 10);
       await this.store.upsert('cache', { ...this.doc(a.id, 'garmin'), pk: pk('activity', day), day, ...a });

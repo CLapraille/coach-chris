@@ -24,6 +24,8 @@ export interface CachedActivity extends Activity {
   name?: string;
   distanceM?: number;
   avgHr?: number;
+  /** Dénivelé positif, en mètres (D197). */
+  elevationGainM?: number;
 }
 
 /** Ce que la montre dit d'une nuit (et de la journée qui la suit pour le stress) ; `null` quand Garmin n'a rien. */

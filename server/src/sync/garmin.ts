@@ -20,6 +20,7 @@ interface GarminActivity {
   duration_seconds: number;
   distance_meters?: number;
   avg_hr_bpm?: number;
+  elevation_gain_meters?: number;
 }
 
 export function activities(raw: unknown): CachedActivity[] {
@@ -34,6 +35,7 @@ export function activities(raw: unknown): CachedActivity[] {
     if (a.name) out.name = a.name;
     if (a.distance_meters !== undefined) out.distanceM = Math.round(a.distance_meters);
     if (a.avg_hr_bpm !== undefined) out.avgHr = a.avg_hr_bpm;
+    if (a.elevation_gain_meters !== undefined) out.elevationGainM = Math.round(a.elevation_gain_meters);
     return out;
   });
 }

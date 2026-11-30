@@ -287,6 +287,37 @@ describe('synchro', () => {
     expect(reads).toHaveLength(2);
   });
 
+  it('Garmin : toutes les pages d’activités sont lues, avec le dénivelé (D197)', async () => {
+    const calls: Record<string, unknown>[] = [];
+    const act = (id: number, day: string) => ({
+      id,
+      type: 'trail_running',
+      start_time: `${day} 09:00:00`,
+      duration_seconds: 3600,
+      elevation_gain_meters: 412.6,
+    });
+    const paged = fakeMcp({
+      get_activities_by_date: (a) => {
+        calls.push(a);
+        return a.page === 0
+          ? { activities: [act(1, '2026-10-05')], has_more: true, next_page: 1 }
+          : { activities: [act(2, '2026-10-06')], has_more: false };
+      },
+      get_weigh_ins: () => ({ measurements: [] }),
+      get_hrv_data: () => null,
+      get_sleep_data: () => null,
+      get_training_readiness: () => [],
+      get_device_last_used: () => null,
+      get_body_battery: () => [],
+      get_stress_data: () => ({}),
+    });
+    const store = new MemoryStore();
+    const sync = new Sync(store, { garmin: paged, campus }, clock, { retryDelaysMs: [] });
+    expect(await sync.run('garmin', 'job')).toMatchObject({ outcome: 'ok' });
+    expect(calls.map((c) => c.page)).toEqual([0, 1]);
+    expect(await store.get('cache', '2', 'activity#2026-10')).toMatchObject({ elevationGainM: 413 });
+  });
+
   it('deux synchros simultanées de la même source ne font qu’un passage', async () => {
     const store = new MemoryStore();
     const sync = new Sync(store, { garmin, campus }, clock);
