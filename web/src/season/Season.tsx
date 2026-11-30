@@ -242,6 +242,12 @@ function EventList({
                       {e.place} · {e.country} · {e.terrain === 'trail' ? 'trail' : 'route'}
                     </div>
                     {e.note && <div className="faint">{e.note}</div>}
+                    {e.taper && !e.past && (
+                      <div className="faint">
+                        Affûtage dès le {dayMonth(e.taper.start)} ·{' '}
+                        {e.taper.weeks > 1 ? `${e.taper.weeks} semaines` : 'semaine de course'}
+                      </div>
+                    )}
                     {e.closeTo.length > 0 && !e.past && (
                       <div className="warn">
                         ⚠ À moins de 14 jours de {e.closeTo.map((id) => byId.get(id)?.name ?? id).join(', ')}

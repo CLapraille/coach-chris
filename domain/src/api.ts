@@ -16,6 +16,7 @@ import type { Regularity, Slot } from './mobility/regularity.ts';
 import type { TestResults, ZoneStatus } from './mobility/tests.ts';
 import type { RangePosition, WeightTrend } from './wellness/wellness.ts';
 import type { Signal } from './signals/signals.ts';
+import type { Taper } from './season/events.ts';
 
 export type SourceName = 'garmin' | 'campus';
 
@@ -248,6 +249,8 @@ export interface BlockView {
     dateLabel?: string;
     priority: 'A' | 'B' | 'C';
     daysUntil: number;
+    /** Affûtage à prévoir (D199). */
+    taper?: Taper;
   };
 }
 

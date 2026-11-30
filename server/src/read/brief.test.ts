@@ -139,7 +139,11 @@ it('bilan pour Claude : semaines, séances faites ou non, douleurs, suite du pla
   const text: string = res.json().text;
   expect(text).toContain('## Bloc en cours\n- Base · bloc 1 (phase Base), du 23/11 au 06/12');
   expect(text).toContain('- fcFacileCourseMax : 140');
-  expect(text).toContain('- A · Les Boucles Ardennaises · 05/06 2027 · trail · 21 km D+600 · dans 191 jours');
+  expect(text).toContain(
+    '- A · Les Boucles Ardennaises · 05/06 2027 · trail · 21 km D+600 · dans 191 jours · affûtage dès le lun 24/05 (2 semaines, semaine de course comprise)',
+  );
+  // Affûtage à plus de 6 semaines : pas encore à prévoir dans le bloc suivant.
+  expect(text).not.toContain('## À prévoir dans le bloc suivant');
   expect(text).toContain('## Semaine du 23/11 (plan Claude, Chevilles et pieds)');
   expect(text).toContain(
     '- FAITE lun 23/11 (72 min · FC 128) · Séance clé (renfo, clé, prévue lun 23/11, 40 min)',

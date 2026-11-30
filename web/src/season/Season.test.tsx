@@ -22,6 +22,7 @@ const VIEW: SeasonView = {
       daysUntil: 41,
       past: false,
       closeTo: [],
+      taper: null,
     },
     {
       id: 'aischdall',
@@ -38,6 +39,7 @@ const VIEW: SeasonView = {
       daysUntil: 268,
       past: false,
       closeTo: [],
+      taper: null,
     },
     {
       id: 'boucles',
@@ -54,6 +56,7 @@ const VIEW: SeasonView = {
       daysUntil: 197,
       past: false,
       closeTo: [],
+      taper: { weeks: 2, start: '2027-05-24' },
     },
   ],
 };

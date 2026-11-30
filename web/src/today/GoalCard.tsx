@@ -2,6 +2,9 @@ import type { BlockView, GoalView } from '@coach-chris/domain';
 import { PlanSourceTag } from '../PlanSource.tsx';
 import { GOAL_LABEL, decimal, hoursMinutes, shortDate } from '../format.ts';
 
+/** L'affûtage de la prochaine course s'annonce sur la carte du bloc 6 semaines avant (D199). */
+const TAPER_NOTICE_DAYS = 42;
+
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 export function GoalCard({
@@ -147,6 +150,13 @@ function BlockCard({ block, today }: { block: BlockView; today: string }) {
             <Stat value={undefined} unit="pas de course à venir" />
           )}
         </div>
+        {race?.taper && daysBetween(today, race.taper.start) <= TAPER_NOTICE_DAYS && (
+          <p className="nx-sub">
+            {race.taper.start <= today
+              ? `Affûtage en cours pour ${race.name} : volume réduit, intensité gardée courte.`
+              : `Affûtage pour ${race.name} dès le ${shortDate(race.taper.start)} (${race.taper.weeks > 1 ? `${race.taper.weeks} semaines` : 'semaine de course'}) : le bloc doit le prévoir.`}
+          </p>
+        )}
       </div>
     </article>
   );
