@@ -36,6 +36,7 @@ import { sessionView } from './read/session.ts';
 import { dataStatus } from './read/status.ts';
 import { todayView } from './read/today.ts';
 import { removeLink, setLink, setWithoutWatch } from './read/links.ts';
+import { trendsView } from './read/trends.ts';
 import { moveInWeek, PlacementError, resetWeek, weekData, weekView } from './read/week.ts';
 import type { McpCaller } from './mcp/client.ts';
 import type { Store } from './store/store.ts';
@@ -241,6 +242,13 @@ export function buildApp(deps?: AppDeps): FastifyInstance {
     const { key } = req.params as { key: string };
     const view = await sessionView(store, garmin, key, clock.today(), clock.now());
     return view ?? reply.code(404).send({ error: 'Séance introuvable' });
+  });
+
+  // Tendances (D196) : douleur, volume couru, dénivelé, allure aérobie, chaussures.
+  app.get('/api/trends', async (req, reply) => {
+    const q = z.object({ weeks: z.coerce.number().int().min(4).max(26).optional() }).safeParse(req.query);
+    if (!q.success) return reply.code(400).send({ error: 'weeks doit être entre 4 et 26' });
+    return trendsView(store, clock.today(), q.data.weeks);
   });
 
   // Synchro en cours (D186) : le front relit ses données quand elle se termine.

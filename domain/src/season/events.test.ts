@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, seasonProblems, seasonView, type SeasonEvent, type SeasonFile } from './events.ts';
+import {
+  DEFAULT_SETTINGS,
+  seasonProblems,
+  seasonView,
+  taperOf,
+  type SeasonEvent,
+  type SeasonFile,
+} from './events.ts';
 
 const ev = (id: string, date: string, priority: SeasonEvent['priority']): SeasonEvent => ({
   id,
@@ -61,5 +68,26 @@ describe('seasonProblems', () => {
       events: [ev('a', '2027-01-01', 'C'), { ...ev('a', '2027-02-01', 'C'), chosen: 3 }],
     };
     expect(seasonProblems(bad)).toEqual(['événement « a » en double', 'a : distance choisie inexistante']);
+  });
+});
+
+describe('affûtage (D199)', () => {
+  const race = (priority: 'A' | 'B' | 'C', km: number, dPlus?: number) => ({
+    priority,
+    date: '2027-06-05', // samedi
+    options: [{ km, ...(dPlus !== undefined && { dPlus }) }],
+    chosen: 0,
+  });
+  it('A longue : 2 semaines, semaine de course comprise ; A courte et B : la semaine de course ; C : rien', () => {
+    expect(taperOf(race('A', 21))).toEqual({ weeks: 2, start: '2027-05-24' });
+    expect(taperOf(race('A', 15, 900))).toEqual({ weeks: 2, start: '2027-05-24' });
+    expect(taperOf(race('A', 10))).toEqual({ weeks: 1, start: '2027-05-31' });
+    expect(taperOf(race('B', 42))).toEqual({ weeks: 1, start: '2027-05-31' });
+    expect(taperOf(race('C', 42))).toBeNull();
+    // Sans distance choisie : la plus longue proposée.
+    expect(taperOf({ priority: 'A', date: '2027-06-06', options: [{ km: 11 }, { km: 21 }] })).toEqual({
+      weeks: 2,
+      start: '2027-05-24',
+    });
   });
 });

@@ -3,6 +3,7 @@ import type { Night } from '../api.ts';
 import type { SessionCheckin } from '../checkin/checkin.ts';
 import { activitySport } from '../plan/matching.ts';
 import type { PlanSource, Sport } from '../plan/types.ts';
+import type { Taper } from '../season/events.ts';
 
 /**
  * Bilan pour Claude (D171) : ce que l'app sait des dernières semaines, en texte à coller dans une session
@@ -21,6 +22,8 @@ export interface BriefActivity {
   runningS?: number;
   /** Course faite à l'intérieur (tapis) : FC en général plus haute (D178). */
   indoor?: boolean;
+  /** Dénivelé positif, en mètres (D197). */
+  elevationGainM?: number;
 }
 
 export interface BriefSession {
@@ -64,7 +67,12 @@ export interface BriefRace {
   terrain: string;
   distance?: string;
   daysUntil: number;
+  /** Affûtage à prévoir (D199). */
+  taper?: Taper;
 }
+
+/** Fenêtre dans laquelle un affûtage doit figurer dans le bloc suivant : 6 semaines (D199). */
+export const TAPER_BRIEF_DAYS = 42;
 
 export interface BriefInput {
   today: string;
@@ -96,6 +104,10 @@ const date = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const day = (d: string) => `${DAYS[new Date(`${d}T12:00:00Z`).getUTCDay()]} ${date(d)}`;
 const min = (s: number) => Math.round(s / 60);
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const daysFrom = (a: string, b: string) =>
+  Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+const taperText = (t: Taper) =>
+  t.weeks > 1 ? `${t.weeks} semaines, semaine de course comprise` : 'semaine de course';
 const one = (n: number) => n.toFixed(1).replace('.', ',');
 
 function activityText(a: BriefActivity): string {
@@ -106,6 +118,7 @@ function activityText(a: BriefActivity): string {
       : null,
     a.indoor ? 'tapis' : null,
     a.distanceM ? `${one(a.distanceM / 1000)} km` : null,
+    a.elevationGainM ? `D+ ${a.elevationGainM} m` : null,
     a.avgHr ? `FC ${Math.round(a.avgHr)}` : null,
   ]
     .filter(Boolean)
@@ -132,13 +145,14 @@ function sessionLine(s: BriefSession, today: string): string {
 }
 
 function volume(acts: BriefActivity[]): string {
-  const by = new Map<Sport, { n: number; s: number; m: number }>();
+  const by = new Map<Sport, { n: number; s: number; m: number; up: number }>();
   for (const a of acts) {
     const sport = activitySport(a.type);
-    const v = by.get(sport) ?? { n: 0, s: 0, m: 0 };
+    const v = by.get(sport) ?? { n: 0, s: 0, m: 0, up: 0 };
     v.n += 1;
     v.s += a.durationS;
     v.m += a.distanceM ?? 0;
+    v.up += a.elevationGainM ?? 0;
     by.set(sport, v);
   }
   const order: Sport[] = ['run', 'bike', 'strength', 'other'];
@@ -146,7 +160,8 @@ function volume(acts: BriefActivity[]): string {
     .filter((s) => by.has(s))
     .map((s) => {
       const v = by.get(s)!;
-      return `${SPORT[s]} ${min(v.s)} min en ${v.n}${s === 'run' && v.m ? ` (${one(v.m / 1000)} km)` : ''}`;
+      const run = [v.m ? `${one(v.m / 1000)} km` : null, v.up ? `D+ ${v.up} m` : null].filter(Boolean);
+      return `${SPORT[s]} ${min(v.s)} min en ${v.n}${s === 'run' && run.length ? ` (${run.join(', ')})` : ''}`;
     });
   return parts.length ? parts.join(', ') : 'aucune activité';
 }
@@ -200,7 +215,20 @@ export function claudeBrief(input: BriefInput): string {
     for (const r of input.races) {
       const when = r.dateConfirmed ? date(r.date) : `${r.dateLabel ?? date(r.date)} (date à confirmer)`;
       out.push(
-        `- ${r.priority} · ${r.name} · ${when}${r.date.slice(0, 4) !== input.today.slice(0, 4) ? ` ${r.date.slice(0, 4)}` : ''} · ${r.terrain}${r.distance ? ` · ${r.distance}` : ''} · dans ${r.daysUntil} jours`,
+        `- ${r.priority} · ${r.name} · ${when}${r.date.slice(0, 4) !== input.today.slice(0, 4) ? ` ${r.date.slice(0, 4)}` : ''} · ${r.terrain}${r.distance ? ` · ${r.distance}` : ''} · dans ${r.daysUntil} jours${r.taper ? ` · affûtage dès le ${day(r.taper.start)} (${taperText(r.taper)})` : ''}`,
+      );
+    }
+  }
+
+  // Affûtage qui commence dans les 6 semaines : le bloc suivant doit le contenir (D199).
+  const tapers = input.races.filter(
+    (r) => r.taper && daysFrom(input.today, r.taper.start) <= TAPER_BRIEF_DAYS && r.daysUntil >= 0,
+  );
+  if (tapers.length) {
+    out.push('', '## À prévoir dans le bloc suivant');
+    for (const r of tapers) {
+      out.push(
+        `- Affûtage pour ${r.name} (${r.priority}, ${date(r.date)}) : à partir du ${day(r.taper!.start)}, ${taperText(r.taper!)}. Volume de course réduit, quelques rappels d'allure courts, pas de nouveauté.`,
       );
     }
   }

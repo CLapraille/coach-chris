@@ -16,6 +16,7 @@ import type { Regularity, Slot } from './mobility/regularity.ts';
 import type { TestResults, ZoneStatus } from './mobility/tests.ts';
 import type { RangePosition, WeightTrend } from './wellness/wellness.ts';
 import type { Signal } from './signals/signals.ts';
+import type { Taper } from './season/events.ts';
 
 export type SourceName = 'garmin' | 'campus';
 
@@ -24,6 +25,8 @@ export interface CachedActivity extends Activity {
   name?: string;
   distanceM?: number;
   avgHr?: number;
+  /** Dénivelé positif, en mètres (D197). */
+  elevationGainM?: number;
 }
 
 /** Ce que la montre dit d'une nuit (et de la journée qui la suit pour le stress) ; `null` quand Garmin n'a rien. */
@@ -246,6 +249,8 @@ export interface BlockView {
     dateLabel?: string;
     priority: 'A' | 'B' | 'C';
     daysUntil: number;
+    /** Affûtage à prévoir (D199). */
+    taper?: Taper;
   };
 }
 
@@ -267,6 +272,8 @@ export interface VolumeView {
   planned: { run: number; bike: number; strength: number; total: number };
   /** Minutes des séances qui restent à faire (ni faites ni passées), par sport (D179). */
   remaining: { run: number; bike: number; strength: number };
+  /** Dénivelé positif des courses de la semaine en cours, en mètres (D197). */
+  runDPlusM: number;
 }
 
 export interface RoutineItemView {

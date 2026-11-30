@@ -81,6 +81,7 @@ async function activity(
   type: string,
   min: number,
   km?: number,
+  up?: number,
 ) {
   const day = startLocal.slice(0, 10);
   await store.upsert('cache', {
@@ -94,6 +95,7 @@ async function activity(
     type,
     durationS: min * 60,
     ...(km && { distanceM: km * 1000 }),
+    ...(up && { elevationGainM: up }),
     avgHr: 128,
   });
 }
@@ -124,7 +126,7 @@ it('bilan pour Claude : semaines, séances faites ou non, douleurs, suite du pla
     NOW,
   );
   await activity(store, 'g1', '2026-11-23 19:30:00', 'strength_training', 72);
-  await activity(store, 'r1', '2026-11-24 19:00:00', 'running', 31, 4.9);
+  await activity(store, 'r1', '2026-11-24 19:00:00', 'running', 31, 4.9, 85);
   await activity(store, 'v1', '2026-11-25 07:59:00', 'virtual_ride', 47);
   await setFoot(store, '2026-11-24', 2, NOW);
   await setFoot(store, '2026-11-25', 4, NOW);
@@ -137,17 +139,23 @@ it('bilan pour Claude : semaines, séances faites ou non, douleurs, suite du pla
   const text: string = res.json().text;
   expect(text).toContain('## Bloc en cours\n- Base · bloc 1 (phase Base), du 23/11 au 06/12');
   expect(text).toContain('- fcFacileCourseMax : 140');
-  expect(text).toContain('- A · Les Boucles Ardennaises · 05/06 2027 · trail · 21 km D+600 · dans 191 jours');
+  expect(text).toContain(
+    '- A · Les Boucles Ardennaises · 05/06 2027 · trail · 21 km D+600 · dans 191 jours · affûtage dès le lun 24/05 (2 semaines, semaine de course comprise)',
+  );
+  // Affûtage à plus de 6 semaines : pas encore à prévoir dans le bloc suivant.
+  expect(text).not.toContain('## À prévoir dans le bloc suivant');
   expect(text).toContain('## Semaine du 23/11 (plan Claude, Chevilles et pieds)');
   expect(text).toContain(
     '- FAITE lun 23/11 (72 min · FC 128) · Séance clé (renfo, clé, prévue lun 23/11, 40 min)',
   );
   expect(text).toContain(
-    '- FAITE mar 24/11 (31 min · 4,9 km · FC 128) · Course facile (course, fixe, prévue mar 24/11, 30 min) · tibia 1/10 · effort 4/10',
+    '- FAITE mar 24/11 (31 min · 4,9 km · D+ 85 m · FC 128) · Course facile (course, fixe, prévue mar 24/11, 30 min) · tibia 1/10 · effort 4/10',
   );
   expect(text).toContain('- à venir · Sortie longue (course, fixe, prévue sam 28/11, 45 min)');
   expect(text).toContain('- Hors plan : mer 25/11 vélo (47 min · FC 128)');
-  expect(text).toContain('- Volume réel : course 31 min en 1 (4,9 km), vélo 47 min en 1, renfo 72 min en 1');
+  expect(text).toContain(
+    '- Volume réel : course 31 min en 1 (4,9 km, D+ 85 m), vélo 47 min en 1, renfo 72 min en 1',
+  );
   expect(text).toContain('- Pied au premier pas : mar 2 · mer 4');
   expect(text).toContain('- Semaine du 30/11 : Course facile (course, 35 min)');
   expect(text).toContain('- Mollets excentriques : https://youtube.com/shorts/x');

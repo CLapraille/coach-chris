@@ -156,6 +156,7 @@ var garminTools = join([
   'get_weigh_ins'
   'get_devices'
   'get_device_last_used'
+  'get_gear'
   'upload_workout'
   'schedule_workout'
   'delete_workout'

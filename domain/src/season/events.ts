@@ -59,6 +59,32 @@ export interface SeasonEventView extends SeasonEvent {
   past: boolean;
   /** Courses rapprochées : une autre course à moins de 14 jours (règle des secondaires, D154). */
   closeTo: string[];
+  /** Affûtage à prévoir (D199) ; `null` pour une course C. */
+  taper: Taper | null;
+}
+
+/**
+ * Affûtage (D199), règle de l'app : course A longue (21 km et plus, ou trail de 800 m D+ et plus) → 2 semaines,
+ * semaine de course comprise ; autre course A ou course B → la semaine de course ; course C → aucun.
+ * La distance retenue est celle choisie, sinon la plus longue proposée.
+ */
+export interface Taper {
+  weeks: number;
+  /** Lundi où l'affûtage commence. */
+  start: string;
+}
+
+export const LONG_RACE_KM = 21;
+export const LONG_RACE_DPLUS = 800;
+
+export function taperOf(e: Pick<SeasonEvent, 'priority' | 'date' | 'options' | 'chosen'>): Taper | null {
+  if (e.priority === 'C') return null;
+  const opts = e.chosen !== undefined && e.options[e.chosen] ? [e.options[e.chosen]!] : e.options;
+  const long = opts.some((o) => o.km >= LONG_RACE_KM || (o.dPlus ?? 0) >= LONG_RACE_DPLUS);
+  const weeks = e.priority === 'A' && long ? 2 : 1;
+  const d = new Date(`${e.date}T12:00:00Z`);
+  const monday = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * DAY_MS - 7 * (weeks - 1) * DAY_MS);
+  return { weeks, start: monday.toISOString().slice(0, 10) };
 }
 
 const DAY_MS = 86_400_000;
@@ -79,6 +105,7 @@ export function seasonView(
     closeTo: events
       .filter((o) => o.id !== e.id && Math.abs(daysBetween(e.date, o.date)) < 14)
       .map((o) => o.id),
+    taper: taperOf(e),
   }));
   return {
     season: file?.season ?? null,

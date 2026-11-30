@@ -47,7 +47,7 @@ async function between<T extends Doc & { day: string }>(
 
 export async function activities(store: Store, from: string, to: string): Promise<CachedActivity[]> {
   const docs = await between<Doc & CachedActivity & { day: string }>(store, 'activity', from, to);
-  return docs.map(({ id, startLocal, type, durationS, name, distanceM, avgHr }) => ({
+  return docs.map(({ id, startLocal, type, durationS, name, distanceM, avgHr, elevationGainM }) => ({
     id,
     startLocal,
     type,
@@ -55,6 +55,7 @@ export async function activities(store: Store, from: string, to: string): Promis
     ...(name !== undefined && { name }),
     ...(distanceM !== undefined && { distanceM }),
     ...(avgHr !== undefined && { avgHr }),
+    ...(elevationGainM !== undefined && { elevationGainM }),
   }));
 }
 

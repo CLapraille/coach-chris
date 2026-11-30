@@ -16,6 +16,9 @@
   --bike: #7f9cf0;
   --strength: #d2a35c;
   --mobility: #b18fdc;
+  /* Tendances (D196) : pied et tibia, couleurs validées (contraste, daltonisme). */
+  --c-foot: #6c8ae4;
+  --c-shin: #bf8c42;
   --rest: #4a5462;
   --p-run: #9fd2c5;
   --p-bike: #b5c4f2;
@@ -48,6 +51,9 @@
     --bike: #4a6fd6;
     --strength: #a8752a;
     --mobility: #8562b8;
+    /* Tendances (D196) : pied et tibia, couleurs validées (contraste, daltonisme). */
+    --c-foot: #4a6fd6;
+    --c-shin: #a8752a;
     --rest: #9aa4b1;
     --p-run: #a6d9cc;
     --p-bike: #bccbf5;
@@ -75,6 +81,9 @@
   --bike: #4a6fd6;
   --strength: #a8752a;
   --mobility: #8562b8;
+  /* Tendances (D196) : pied et tibia, couleurs validées (contraste, daltonisme). */
+  --c-foot: #4a6fd6;
+  --c-shin: #a8752a;
   --rest: #9aa4b1;
   --p-run: #a6d9cc;
   --p-bike: #bccbf5;
@@ -4006,4 +4015,147 @@ ul.cl-items {
   font-size: 13px;
   background: color-mix(in srgb, var(--warn) 14%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line));
+}
+
+/* ===== Tendances (D196) et chaussures (D198) ===== */
+.tr-panels {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .tr-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.tr-card .tr-chart {
+  max-width: 640px;
+}
+.tr-panel {
+  display: grid;
+  gap: 4px;
+}
+.tr-title {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.tr-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.tr-chart {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.tr-chart text {
+  font-size: 9px;
+  fill: var(--muted);
+  font-family: var(--font-mono);
+}
+.tr-chart .tr-val {
+  fill: var(--fg);
+  font-weight: 600;
+}
+.tr-axis {
+  stroke: var(--line);
+}
+.tr-grid {
+  stroke: var(--line);
+  stroke-dasharray: 2 3;
+}
+.tr-limit-line {
+  stroke: var(--muted);
+  stroke-dasharray: 5 4;
+}
+.tr-hit {
+  fill: transparent;
+}
+.tr-hit:hover {
+  fill: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.tr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.tr-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.tr-legend i.tr-limit {
+  background: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 7px);
+}
+.tr-table summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.tr-table table {
+  width: 100%;
+  margin-top: 6px;
+  font-size: 12px;
+  border-collapse: collapse;
+}
+.tr-table th,
+.tr-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.tr-table .r {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.shoes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.shoes li {
+  display: grid;
+  gap: 4px;
+}
+.shoe-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.shoe-head .num {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.shoe-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.shoe-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--run);
+}
+.shoe-bar i.warn {
+  background: var(--warn);
+}
+.shoe-bar i.alert {
+  background: var(--alert);
+}
+.shoes small {
+  font-size: 11.5px;
 }

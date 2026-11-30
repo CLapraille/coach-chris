@@ -22,6 +22,7 @@ const VIEW: SeasonView = {
       daysUntil: 41,
       past: false,
       closeTo: [],
+      taper: null,
     },
     {
       id: 'aischdall',
@@ -38,6 +39,7 @@ const VIEW: SeasonView = {
       daysUntil: 268,
       past: false,
       closeTo: [],
+      taper: null,
     },
     {
       id: 'boucles',
@@ -54,6 +56,7 @@ const VIEW: SeasonView = {
       daysUntil: 197,
       past: false,
       closeTo: [],
+      taper: { weeks: 2, start: '2027-05-24' },
     },
   ],
 };
@@ -62,6 +65,7 @@ const calls: { url: string; init?: RequestInit }[] = [];
 beforeEach(() => {
   calls.length = 0;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === '/api/trends') return Response.json({ weeks: [], hrCap: 151, painLimit: 3, shoes: null });
     calls.push({ url, ...(init && { init }) });
     return Response.json(init?.method === 'PUT' ? JSON.parse(String(init.body)) : VIEW);
   });

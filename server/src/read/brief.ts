@@ -43,6 +43,7 @@ const briefOf =
     ...(a.avgHr !== undefined && { avgHr: a.avgHr }),
     ...(running.has(a.id) && { runningS: running.get(a.id)! }),
     ...(indoorRun(a.type) && { indoor: true }),
+    ...(a.elevationGainM && { elevationGainM: a.elevationGainM }),
   });
 
 async function runningOf(store: Store, acts: CachedActivity[]): Promise<Running> {
@@ -195,6 +196,7 @@ export async function claudeBriefText(store: Store, today: string, weeks = BRIEF
         terrain: e.terrain,
         ...(opt && { distance: `${opt.km} km${opt.dPlus ? ` D+${opt.dPlus}` : ''}` }),
         daysUntil: e.daysUntil,
+        ...(e.taper && { taper: e.taper }),
       };
     });
 

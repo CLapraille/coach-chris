@@ -53,6 +53,7 @@ export async function blockView(
         ...(race.dateLabel && { dateLabel: race.dateLabel }),
         priority: race.priority,
         daysUntil: race.daysUntil,
+        ...(race.taper && { taper: race.taper }),
       },
     }),
   };

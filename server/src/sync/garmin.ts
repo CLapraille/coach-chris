@@ -5,6 +5,7 @@ import type {
   LapView,
   Night,
   WeighIn,
+  ShoeView,
 } from '@coach-chris/domain';
 
 /**
@@ -20,6 +21,7 @@ interface GarminActivity {
   duration_seconds: number;
   distance_meters?: number;
   avg_hr_bpm?: number;
+  elevation_gain_meters?: number;
 }
 
 export function activities(raw: unknown): CachedActivity[] {
@@ -34,6 +36,7 @@ export function activities(raw: unknown): CachedActivity[] {
     if (a.name) out.name = a.name;
     if (a.distance_meters !== undefined) out.distanceM = Math.round(a.distance_meters);
     if (a.avg_hr_bpm !== undefined) out.avgHr = a.avg_hr_bpm;
+    if (a.elevation_gain_meters !== undefined) out.elevationGainM = Math.round(a.elevation_gain_meters);
     return out;
   });
 }
@@ -233,4 +236,36 @@ export function writeFailure(result: unknown): string | null {
   const r = result as { success?: unknown; status?: unknown; message?: unknown } | null;
   if (r && (r.success === true || r.status === 'success')) return null;
   return typeof r?.message === 'string' ? r.message : 'Réponse inattendue de Garmin';
+}
+
+/**
+ * Chaussures de course actives (D198) d'après get_gear : nom, km, maximum réglé dans Garmin, paire par défaut
+ * pour la course. `null` si la réponse est illisible ou une erreur (le cache précédent est alors gardé).
+ */
+export function shoes(raw: unknown): ShoeView[] | null {
+  if (typeof raw === 'string') return /^no gear/i.test(raw.trim()) ? [] : null;
+  const list = (raw as { gear?: unknown[] } | null)?.gear;
+  if (!Array.isArray(list)) return null;
+  return list.flatMap((g) => {
+    const x = g as {
+      name?: string;
+      full_name?: string;
+      type?: string;
+      status?: string;
+      date_begin?: string;
+      max_distance_km?: number;
+      is_default_for?: string[];
+      stats?: { total_activities?: number; total_distance_km?: number };
+    };
+    if (!/shoe/i.test(x.type ?? '') || x.status !== 'active') return [];
+    const out: ShoeView = {
+      name: x.name || x.full_name || 'Chaussures',
+      km: Math.round(x.stats?.total_distance_km ?? 0),
+      maxKm: x.max_distance_km && x.max_distance_km > 0 ? Math.round(x.max_distance_km) : null,
+      runDefault: (x.is_default_for ?? []).some((t) => /running/i.test(t)),
+    };
+    if (x.stats?.total_activities !== undefined) out.activities = x.stats.total_activities;
+    if (x.date_begin) out.since = x.date_begin.slice(0, 10);
+    return [out];
+  });
 }

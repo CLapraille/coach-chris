@@ -4,6 +4,7 @@ import { api, useApi } from '../api.ts';
 import { Loading } from '../Loading.tsx';
 import { decimal } from '../format.ts';
 import { EventForm } from './EventForm.tsx';
+import { Trends } from './Trends.tsx';
 import { BriefCard } from './Brief.tsx';
 import { ImportCard } from './Import.tsx';
 
@@ -127,6 +128,7 @@ export function Season() {
             />
           )}
         </article>
+        <Trends />
         <BriefCard />
         <ImportCard onImported={season.reload} />
       </div>
@@ -240,6 +242,12 @@ function EventList({
                       {e.place} · {e.country} · {e.terrain === 'trail' ? 'trail' : 'route'}
                     </div>
                     {e.note && <div className="faint">{e.note}</div>}
+                    {e.taper && !e.past && (
+                      <div className="faint">
+                        Affûtage dès le {dayMonth(e.taper.start)} ·{' '}
+                        {e.taper.weeks > 1 ? `${e.taper.weeks} semaines` : 'semaine de course'}
+                      </div>
+                    )}
                     {e.closeTo.length > 0 && !e.past && (
                       <div className="warn">
                         ⚠ À moins de 14 jours de {e.closeTo.map((id) => byId.get(id)?.name ?? id).join(', ')}
