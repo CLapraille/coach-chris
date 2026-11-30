@@ -5,6 +5,7 @@ export * from './plan/claude.ts';
 export * from './season/events.ts';
 export * from './checkin/checkin.ts';
 export * from './plan/matching.ts';
+export * from './plan/keys.ts';
 export * from './plan/placement.ts';
 export * from './plan/deviation.ts';
 export * from './plan/runningTime.ts';

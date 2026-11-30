@@ -19,6 +19,7 @@ const VIEW: ReviewView = {
     ],
     pain: { footMax: 4, footDaysOver: 1, footDays: 6, shinMax: 2, shinOver: 0 },
     completion: { fixedDone: 2, fixedTotal: 2, done: 4, total: 4 },
+    recovery: { hrvNights: 7, hrvLowNights: 1, sleepNights: 7, sleepAvgH: 7.2 },
     volume: { actual: 77, chronic: 68, plannedNext: 85, proposedNext: 75, acwrNext: 1.1 },
     adjustments: { 's2-dim': { from: 50, to: 40 } },
     flex: 'velo',

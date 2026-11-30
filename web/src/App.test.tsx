@@ -7,6 +7,7 @@ let today = structuredClone(TODAY);
 const calls: { url: string; init?: RequestInit }[] = [];
 
 beforeEach(() => {
+  history.replaceState(null, '', '/');
   today = structuredClone(TODAY);
   calls.length = 0;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -15,6 +16,7 @@ beforeEach(() => {
       today.mobility.checked.morning = (JSON.parse(String(init.body)) as { done: boolean }).done;
       return Response.json({});
     }
+    if (url.startsWith('/api/calendar/week')) return Response.json(today.week);
     return Response.json(url === '/api/data/status' ? STATUS : today);
   });
 });
@@ -82,4 +84,20 @@ it('cocher la routine du matin écrit dans l’API puis relit l’écran', async
     url: '/api/mobility/log/2026-10-08/morning',
     init: { body: JSON.stringify({ done: true }) },
   });
+});
+
+it('bouton retour : revient à l’écran précédent (D187)', async () => {
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Jeudi 8 octobre' });
+  const nav = screen.getByRole('navigation', { name: 'Onglets' });
+  fireEvent.click(within(nav).getByRole('button', { name: 'Calendrier' }));
+  expect(location.hash).toBe('#/calendrier');
+  fireEvent.click(within(nav).getByRole('button', { name: 'Données' }));
+  expect(location.hash).toBe('#/donnees');
+  // Retour du navigateur (bouton retour d'Android) : écran précédent.
+  history.back();
+  await waitFor(() =>
+    expect(within(nav).getByRole('button', { name: 'Calendrier' }).getAttribute('aria-current')).toBe('page'),
+  );
+  expect(location.hash).toBe('#/calendrier');
 });

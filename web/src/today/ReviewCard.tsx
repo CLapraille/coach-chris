@@ -67,6 +67,10 @@ export function ReviewCard({ today, onChanged }: { today: string; onChanged: () 
           {p.volume.proposedNext} min
           {p.volume.acwrNext !== null && ` · charge ×${p.volume.acwrNext.toFixed(2)}`}
           {pain.length > 0 && ` · ${pain.join(' · ')}`}
+          {p.recovery.hrvNights > 0 &&
+            ` · VFC basse ${p.recovery.hrvLowNights}/${p.recovery.hrvNights} nuits`}
+          {p.recovery.sleepAvgH !== null &&
+            ` · sommeil ${p.recovery.sleepAvgH.toFixed(1).replace('.', ',')} h`}
         </span>
       </div>
       <ul className="rv-reasons">

@@ -17,7 +17,7 @@ import {
   type PlanSourceDoc,
 } from '../plan/claude.ts';
 import type { Doc, Store } from '../store/store.ts';
-import { activities } from './cache.ts';
+import { activities, night } from './cache.ts';
 import { runningMinutes } from './running.ts';
 import { readCheckins } from './checkin.ts';
 import { weekData } from './week.ts';
@@ -100,8 +100,27 @@ export async function reviewView(
       );
     }),
   );
+  // Nuits de la semaine revue (D192) : VFC par rapport à la plage habituelle, durée de sommeil.
+  const nights = (
+    await Promise.all(
+      Array.from({ length: 7 }, (_, i) => addDays(week, i))
+        .filter((d) => d <= today)
+        .map((d) => night(store, d)),
+    )
+  ).flatMap((n) =>
+    n
+      ? [
+          {
+            ...(n.hrv?.lastNightMs !== undefined && { hrvMs: n.hrv.lastNightMs }),
+            ...(n.hrv?.baselineLowMs !== undefined && { hrvLowMs: n.hrv.baselineLowMs }),
+            ...(n.sleep?.seconds && { sleepS: n.sleep.seconds }),
+          },
+        ]
+      : [],
+  );
   const proposal = weeklyReview({
     week,
+    nights,
     sessions,
     checkins,
     runMinutes: await runningMinutes(store, acts),

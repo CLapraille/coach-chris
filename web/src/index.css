@@ -3973,3 +3973,37 @@ ul.cl-items {
 .role-mark.optional {
   color: var(--muted);
 }
+
+/* ===== Aujourd'hui sur téléphone (D190) : la séance du jour juste après le check-in du pied ===== */
+@media (max-width: 760px) {
+  .grid > .foot {
+    order: -3;
+  }
+  .grid > .review,
+  .grid > .reminder {
+    order: -2;
+  }
+  .grid > .week-card {
+    order: -1;
+  }
+  .fm-bottom.fold {
+    display: none;
+  }
+}
+
+.reminder {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+}
+.reminder p {
+  margin: 0;
+}
+
+/* ===== Hors connexion (D194) ===== */
+.offline {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--warn) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line));
+}

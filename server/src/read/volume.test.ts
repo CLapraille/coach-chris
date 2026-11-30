@@ -3,6 +3,7 @@ import { buildApp } from '../app.ts';
 import { importPlan } from '../plan/claude.ts';
 import { MemoryStore } from '../store/store.ts';
 import { pk, type Sync } from '../sync/sync.ts';
+import { setWithoutWatch } from './links.ts';
 
 const NOW = '2026-11-27T10:00:00.000Z';
 const course = (id: string, date: string, dureeMin: number) => ({
@@ -74,5 +75,17 @@ it('volume : course prévue = corps de séance (30 + 45), réalisé = temps cour
   expect(t.volume.planned.run).toBe(75);
   expect(t.volume.remaining.run).toBe(45);
   expect(t.volume.weeks.at(-1).run).toBe(30);
+  await app.close();
+});
+
+it('semaines passées : une séance Claude faite sans montre compte pour sa durée prévue (D188)', async () => {
+  const store = new MemoryStore();
+  await importPlan(store, PLAN, { now: NOW });
+  await setWithoutWatch(store, '2026-11-23', '2026-11-23#1#longue', '2026-11-28', NOW);
+  const sync = { ensureFresh: async () => {} } as unknown as Sync;
+  const app = buildApp({ store, sync, clock: { today: () => '2026-12-02', now: () => NOW } });
+  const t = (await app.inject({ method: 'GET', url: '/api/today' })).json();
+  const past = t.volume.weeks.find((w: { start: string }) => w.start === '2026-11-23');
+  expect(past.run).toBe(45);
   await app.close();
 });

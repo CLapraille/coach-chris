@@ -10,6 +10,7 @@ import {
   type ActionRequest,
   type SourceName,
   type TestResults,
+  findSession,
 } from '@coach-chris/domain';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -192,14 +193,14 @@ export function buildApp(deps?: AppDeps): FastifyInstance {
     if (!p.success || !b.success) return reply.code(400).send({ error: 'séance ou activité invalide' });
     const week = mondayOf(p.data.start);
     const { view } = await weekData(store, week, clock.today());
-    const session = view.sessions.find((s) => s.key === b.data.sessionKey);
+    const session = findSession(view.sessions, b.data.sessionKey);
     if (!session || session.status === 'skipped') {
       return reply.code(409).send({ error: 'Séance introuvable dans cette semaine' });
     }
     if (!view.activities.some((a) => a.id === b.data.activityId)) {
       return reply.code(409).send({ error: 'Activité introuvable dans cette semaine' });
     }
-    await setLink(store, week, b.data.sessionKey, b.data.activityId, clock.now());
+    await setLink(store, week, session.key, b.data.activityId, clock.now());
     return weekView(store, week, clock.today());
   });
 
@@ -220,11 +221,11 @@ export function buildApp(deps?: AppDeps): FastifyInstance {
     if (view.plan?.source !== 'claude') {
       return reply.code(409).send({ error: 'Les séances Campus se valident dans Campus' });
     }
-    const session = view.sessions.find((s) => s.key === b.data.sessionKey);
+    const session = findSession(view.sessions, b.data.sessionKey);
     if (!session || session.status === 'skipped') {
       return reply.code(409).send({ error: 'Séance introuvable dans cette semaine' });
     }
-    await setWithoutWatch(store, week, b.data.sessionKey, b.data.day, clock.now());
+    await setWithoutWatch(store, week, session.key, b.data.day, clock.now());
     return weekView(store, week, today);
   });
 
@@ -241,6 +242,9 @@ export function buildApp(deps?: AppDeps): FastifyInstance {
     const view = await sessionView(store, garmin, key, clock.today(), clock.now());
     return view ?? reply.code(404).send({ error: 'Séance introuvable' });
   });
+
+  // Synchro en cours (D186) : le front relit ses données quand elle se termine.
+  app.get('/api/sync/state', async () => ({ running: sync.busy?.() ?? [] }));
 
   app.get('/api/data/status', async () => dataStatus(store, clock.today()));
 

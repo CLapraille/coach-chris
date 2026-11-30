@@ -22,11 +22,14 @@ import {
   type WeekSession,
   type WeekVolume,
   suggestLowImpact,
+  currentKeys,
 } from '@coach-chris/domain';
 import { readCheckin } from './checkin.ts';
 import type { Store } from '../store/store.ts';
 import { activeGoal, activities, night, planWeek, weighIns, type PlanWeek } from './cache.ts';
 import { eveningSlots, mobilityToday } from './mobility.ts';
+import { blockView, planReminder } from './block.ts';
+import { readLinks } from './links.ts';
 import { runningById } from './running.ts';
 import { weekData } from './week.ts';
 
@@ -41,26 +44,33 @@ export async function todayView(store: Store, today: string): Promise<TodayView>
   const historyFrom = addDays(monday, -7 * HISTORY_WEEKS);
   const historyWeeks = Array.from({ length: HISTORY_WEEKS }, (_, i) => addDays(historyFrom, 7 * i));
   const nightDays = Array.from({ length: HRV_NIGHTS }, (_, i) => addDays(today, i - HRV_NIGHTS + 1));
-  const [goal, { view: week, plan }, nights, weights, history, historyPlans] = await Promise.all([
-    activeGoal(store),
-    weekData(store, monday, today),
-    Promise.all(nightDays.map((d) => night(store, d))),
-    weighIns(store, addDays(today, -WEIGHT_LOOKBACK_DAYS), today),
-    activities(store, historyFrom, addDays(monday, -1)),
-    Promise.all(historyWeeks.map((w) => planWeek(store, w))),
-  ]);
+  const [goal, { view: week, plan }, nights, weights, history, historyPlans, historyLinks] =
+    await Promise.all([
+      activeGoal(store),
+      weekData(store, monday, today),
+      Promise.all(nightDays.map((d) => night(store, d))),
+      weighIns(store, addDays(today, -WEIGHT_LOOKBACK_DAYS), today),
+      activities(store, historyFrom, addDays(monday, -1)),
+      Promise.all(historyWeeks.map((w) => planWeek(store, w))),
+      Promise.all(historyWeeks.map((w) => readLinks(store, w))),
+    ]);
+  const block = await blockView(store, plan, today);
   const lastNight = nights.at(-1);
   const yesterday = nights.at(-2);
 
-  // Séances validées dans Campus sans activité Garmin (ex. renforcement sans montre) : leur durée prévue compte.
+  // Séances faites sans activité Garmin (validées dans Campus, ou marquées « faites sans montre » dans le plan
+  // Claude, D182) : leur durée prévue compte. Les semaines passées lisent aussi les rattachements à la main (D188).
   const campusOnly: VolumeEntry[] = [
-    ...historyPlans.flatMap((p) => {
+    ...historyPlans.flatMap((p, i) => {
       const sessions = p?.sessions ?? [];
-      return matchWeek(sessions, history).matches.flatMap((m) => {
+      const w = historyWeeks[i]!;
+      const acts = history.filter(
+        (a) => a.startLocal.slice(0, 10) >= w && a.startLocal.slice(0, 10) <= addDays(w, 6),
+      );
+      return matchWeek(sessions, acts, currentKeys(historyLinks[i]!, sessions)).matches.flatMap((m) => {
         const s = sessions.find((x) => x.key === m.sessionKey)!;
-        return s.status === 'done' && !m.activityId
-          ? [{ day: m.day, sport: s.sport, minutes: s.durationMin }]
-          : [];
+        const done = s.status === 'done' || s.source === 'claude';
+        return done && !m.activityId ? [{ day: m.day, sport: s.sport, minutes: s.durationMin }] : [];
       });
     }),
     ...week.sessions
@@ -83,13 +93,17 @@ export async function todayView(store: Store, today: string): Promise<TodayView>
 
   return {
     today,
-    goal: goal
-      ? {
-          ...goal,
-          ...(plan?.cycleDescription && { description: plan.cycleDescription }),
-          ...(plan?.goalWeek && { weekIndex: plan.goalWeek.index }),
-        }
-      : null,
+    // Un objectif Campus terminé n'est plus « en cours » (D185).
+    goal:
+      goal && goal.endDate >= today
+        ? {
+            ...goal,
+            ...(plan?.cycleDescription && { description: plan.cycleDescription }),
+            ...(plan?.goalWeek && { weekIndex: plan.goalWeek.index }),
+          }
+        : null,
+    block,
+    planReminder: await planReminder(store, plan, block, today),
     nextSession: upcoming[0] ? withDetails(upcoming[0], plan) : null,
     thenSession: upcoming[1] ?? null,
     form: {

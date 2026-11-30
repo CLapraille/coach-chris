@@ -222,6 +222,33 @@ export interface GoalView {
   test?: { name: string; weekDate: string };
 }
 
+/** Bloc du plan Claude en cours (D185), à la place de l'objectif Campus quand la semaine suit le plan Claude. */
+export interface BlockView {
+  name: string;
+  phase: string;
+  start: string;
+  end: string;
+  objectif?: string;
+  /** Semaine en cours du bloc (1 = première) et nombre de semaines. */
+  weekIndex: number;
+  weeks: number;
+  sessionsDone: number;
+  sessionsTotal: number;
+  /** Minutes réellement courues depuis le début du bloc (D178). */
+  runMinutes: number;
+  /** Une semaine du plan existe-t-elle après la fin du bloc (bloc suivant importé) ? (D191) */
+  nextPlanned: boolean;
+  /** Prochaine course A de la Saison, sinon la prochaine course. */
+  race?: {
+    name: string;
+    date: string;
+    dateConfirmed: boolean;
+    dateLabel?: string;
+    priority: 'A' | 'B' | 'C';
+    daysUntil: number;
+  };
+}
+
 export interface NextSession extends WeekSession {
   description?: string;
   coachAdvice?: string;
@@ -313,6 +340,13 @@ export interface MobilityToday {
 export interface TodayView {
   today: string;
   goal: GoalView | null;
+  /** Bloc Claude en cours (D185) ; `null` si la semaine suit Campus ou n'a pas de plan. */
+  block: BlockView | null;
+  /**
+   * Rappel de fin de bloc (D191) : `ending` = le bloc Claude finit dans 3 jours ou moins sans bloc suivant importé ;
+   * `ended` = cette semaine n'a pas de plan et le bloc Claude précédent est terminé.
+   */
+  planReminder: { kind: 'ending' | 'ended'; end: string } | null;
   nextSession: NextSession | null;
   /** Séance à faire après la prochaine. */
   thenSession: WeekSession | null;

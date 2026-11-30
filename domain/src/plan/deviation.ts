@@ -25,9 +25,24 @@ export interface DeviationRules {
   cadenceRunMin: number;
   /** Écart de durée toléré, en fraction (D67 : ±10 %). */
   durationTolerance: number;
+  /** Course sur tapis (D193) : battements ajoutés au plafond de FC, déjà compris dans `runMaxHr`. */
+  indoorMarginBpm?: number;
 }
 
 export const DEFAULT_RULES: DeviationRules = { runMaxHr: 151, cadenceRunMin: 130, durationTolerance: 0.1 };
+
+/**
+ * Marge de FC d'une course sur tapis (D193) : à allure égale, la FC y est en général plus haute de quelques
+ * battements (chaleur, pas de vent relatif). Règle de l'app, pas une mesure : 5 bpm.
+ */
+export const INDOOR_HR_MARGIN_BPM = 5;
+
+/** Règles d'écart pour une activité : plafond de FC relevé pour une course à l'intérieur (D193). */
+export function rulesFor(indoor: boolean, rules: DeviationRules = DEFAULT_RULES): DeviationRules {
+  return indoor
+    ? { ...rules, runMaxHr: rules.runMaxHr + INDOOR_HR_MARGIN_BPM, indoorMarginBpm: INDOOR_HR_MARGIN_BPM }
+    : rules;
+}
 
 export type StepIssue =
   'too-short' | 'too-long' | 'hr-too-high' | 'walked' | 'ran' | 'mostly-stopped' | 'missing';

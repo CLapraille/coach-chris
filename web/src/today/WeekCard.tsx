@@ -52,7 +52,7 @@ export function WeekCard({
   const nextInWeek = !!next?.day && week.days.some((d) => d.day === next.day);
   const nextPanel = next && <NextPanel next={next} onOpen={onOpen} onPush={(r) => setAction(r)} />;
   return (
-    <article className="card s5">
+    <article className="card s5 week-card">
       <header>
         <span className="label">Cette semaine{week.plan ? ` · ${done}/${active.length}` : ''}</span>
         <span>

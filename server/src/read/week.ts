@@ -12,6 +12,8 @@ import {
   type PushRecord,
   type WeekSession,
   type WeekView,
+  currentKeys,
+  findSession,
 } from '@coach-chris/domain';
 import type { Doc, Store } from '../store/store.ts';
 import { activities, night, planWeek, type PlanWeek } from './cache.ts';
@@ -64,9 +66,12 @@ export async function weekData(
     withEve ? eveOf(store, start, today) : undefined,
     readLinks(store, start),
   ]);
-  const pushByKey = new Map(pushes.map((p) => [p.sessionKey, p]));
   const sessions = plan?.sessions ?? [];
-  const { matches, offPlan } = matchWeek(sessions, acts, links);
+  // Enregistrements faits avec une ancienne clé (séance déplacée dans un nouveau plan) : clés actuelles (D189).
+  const pushByKey = new Map(
+    Object.entries(currentKeys(Object.fromEntries(pushes.map((p) => [p.sessionKey, p])), sessions)),
+  );
+  const { matches, offPlan } = matchWeek(sessions, acts, currentKeys(links, sessions));
   const matchByKey = new Map(matches.map((m) => [m.sessionKey, m]));
 
   const done = Object.fromEntries(matches.map((m) => [m.sessionKey, m.day]));
@@ -75,7 +80,9 @@ export async function weekData(
   // Un placement manuel reste valable tant que la séance est à faire et que son jour n'est pas passé.
   const todo = new Set(sessions.filter((s) => s.status === 'todo' && !(s.key in done)).map((s) => s.key));
   const manual = Object.fromEntries(
-    Object.entries(saved?.placement ?? {}).filter(([k, d]) => todo.has(k) && days.includes(d) && d >= from),
+    Object.entries(currentKeys(saved?.placement ?? {}, sessions)).filter(
+      ([k, d]) => todo.has(k) && days.includes(d) && d >= from,
+    ),
   );
   // Plan Claude (D153) : le jour prévu par le plan tient lieu d'épingle tant que l'utilisateur ne l'a pas déplacée.
   const planned = Object.fromEntries(
@@ -182,7 +189,7 @@ export async function moveInWeek(
   now: string,
 ): Promise<WeekView> {
   const { view } = await weekData(store, start, today);
-  const s = view.sessions.find((x) => x.key === key);
+  const s = findSession(view.sessions, key);
   if (!s) throw new PlacementError('Séance inconnue dans cette semaine');
   if (s.fixed || s.status !== 'todo') throw new PlacementError('Séance déjà faite : elle ne se déplace pas');
   if (!view.days.some((d) => d.day === day) || day < today) {
@@ -196,7 +203,7 @@ export async function moveInWeek(
     source: 'app',
     fetchedAt: now,
     schemaVersion: PINS_VERSION,
-    placement: { ...pins, [key]: day },
+    placement: { ...currentKeys(pins, view.sessions), [s.key]: day },
   });
   return weekView(store, start, today);
 }

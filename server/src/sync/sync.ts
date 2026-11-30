@@ -71,6 +71,8 @@ export class Sync {
   private readonly mcp: Record<SourceName, McpCaller>;
   private readonly clock: Clock;
   private readonly running = new Map<SourceName, Promise<SyncResult>>();
+  /** Rattrapages en cours de décision (lecture de l'état), pour que `busy` les voie dès l'appel (D186). */
+  private readonly checking = new Set<SourceName>();
   private readonly retryDelaysMs: number[];
 
   constructor(
@@ -97,9 +99,21 @@ export class Sync {
 
   /** Rattrapage à l'ouverture : seulement si le dernier passage réussi date de plus de `maxAgeMin`. */
   async ensureFresh(source: SourceName, maxAgeMin = 30): Promise<SyncResult | null> {
-    const state = await this.state(source);
-    const age = state?.lastOkAt ? Date.parse(this.clock.now()) - Date.parse(state.lastOkAt) : Infinity;
-    return age > maxAgeMin * 60_000 ? this.run(source, 'open') : null;
+    this.checking.add(source);
+    let started: Promise<SyncResult> | null = null;
+    try {
+      const state = await this.state(source);
+      const age = state?.lastOkAt ? Date.parse(this.clock.now()) - Date.parse(state.lastOkAt) : Infinity;
+      if (age > maxAgeMin * 60_000) started = this.run(source, 'open');
+    } finally {
+      this.checking.delete(source);
+    }
+    return started;
+  }
+
+  /** Sources dont une synchro est en cours ou sur le point de partir (D186). */
+  busy(): SourceName[] {
+    return [...new Set([...this.running.keys(), ...this.checking])];
   }
 
   private async pass(source: SourceName, origin: SyncOrigin): Promise<SyncResult> {

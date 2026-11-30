@@ -94,6 +94,21 @@ describe('weeklyReview', () => {
     expect(weeklyReview(input({ checkins: days([1, 1]) })).verdict).toBe('hold');
   });
 
+  it('récupération : VFC basse 3 nuits ou sommeil court font tenir, jamais alléger (D192)', () => {
+    const night = (hrvMs: number, h = 7.5) => ({ hrvMs, hrvLowMs: 60, sleepS: h * 3600 });
+    const good = weeklyReview(input({ nights: [70, 65, 58, 72, 68, 66, 70].map((v) => night(v)) }));
+    expect(good.verdict).toBe('progress');
+    expect(good.recovery).toEqual({ hrvNights: 7, hrvLowNights: 1, sleepNights: 7, sleepAvgH: 7.5 });
+    const lowHrv = weeklyReview(input({ nights: [55, 58, 59, 70, 68].map((v) => night(v)) }));
+    expect(lowHrv.verdict).toBe('hold');
+    expect(lowHrv.reasons.find((r) => r.rule === 'recovery')!.text).toMatch(/3 nuits sur 5/);
+    const shortSleep = weeklyReview(input({ nights: [70, 70, 70, 70].map((v) => night(v, 5.5)) }));
+    expect(shortSleep.verdict).toBe('hold');
+    expect(shortSleep.reasons.find((r) => r.rule === 'recovery')!.text).toMatch(/5,5 h/);
+    // Trop peu de nuits mesurées : pas de jugement.
+    expect(weeklyReview(input({ nights: [50, 50, 50].map((v) => night(v, 5)) })).verdict).toBe('progress');
+  });
+
   it('plafond ACWR : jamais plus de 1,3 × la moyenne des 4 semaines', () => {
     const r = weeklyReview(input({ previousRunMinutes: [40, 40, 40], runMinutes: 75 }));
     // Moyenne (40+40+40+75)/4 = 48,75 → plafond 63 min.

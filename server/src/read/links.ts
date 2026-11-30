@@ -1,4 +1,4 @@
-import { withoutWatch } from '@coach-chris/domain';
+import { sameSessionKey, withoutWatch } from '@coach-chris/domain';
 import type { Doc, Store } from '../store/store.ts';
 
 /**
@@ -38,7 +38,9 @@ export async function setLink(
   now: string,
 ) {
   const links = Object.fromEntries(
-    Object.entries(await readLinks(store, week)).filter(([, id]) => id !== activityId),
+    Object.entries(await readLinks(store, week)).filter(
+      ([k, id]) => id !== activityId && !sameSessionKey(k, sessionKey),
+    ),
   );
   links[sessionKey] = activityId;
   await save(store, week, links, now);
@@ -52,13 +54,17 @@ export async function setWithoutWatch(
   day: string,
   now: string,
 ) {
-  const links = await readLinks(store, week);
+  const links = Object.fromEntries(
+    Object.entries(await readLinks(store, week)).filter(([k]) => !sameSessionKey(k, sessionKey)),
+  );
   links[sessionKey] = withoutWatch(day);
   await save(store, week, links, now);
 }
 
 export async function removeLink(store: Store, week: string, sessionKey: string, now: string) {
-  const links = await readLinks(store, week);
-  delete links[sessionKey];
+  // Une marque enregistrée sous une ancienne clé de la même séance part aussi (D189).
+  const links = Object.fromEntries(
+    Object.entries(await readLinks(store, week)).filter(([k]) => !sameSessionKey(k, sessionKey)),
+  );
   await save(store, week, links, now);
 }
