@@ -146,7 +146,7 @@ function withDetails(s: WeekSession, plan: PlanWeek | undefined): NextSession {
  */
 function volume(
   sessions: WeekSession[],
-  acts: { id: string; startLocal: string; type: string; durationS: number }[],
+  acts: { id: string; startLocal: string; type: string; durationS: number; elevationGainM?: number }[],
   campusOnly: VolumeEntry[],
   monday: string,
   today: string,
@@ -200,6 +200,9 @@ function volume(
     },
     planned,
     remaining,
+    runDPlusM: acts
+      .filter((a) => a.startLocal.slice(0, 10) >= monday && activitySport(a.type) === 'run')
+      .reduce((s, a) => s + (a.elevationGainM ?? 0), 0),
   };
 }
 

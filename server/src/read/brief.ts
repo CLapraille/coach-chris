@@ -43,6 +43,7 @@ const briefOf =
     ...(a.avgHr !== undefined && { avgHr: a.avgHr }),
     ...(running.has(a.id) && { runningS: running.get(a.id)! }),
     ...(indoorRun(a.type) && { indoor: true }),
+    ...(a.elevationGainM && { elevationGainM: a.elevationGainM }),
   });
 
 async function runningOf(store: Store, acts: CachedActivity[]): Promise<Running> {

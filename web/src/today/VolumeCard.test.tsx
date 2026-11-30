@@ -20,6 +20,7 @@ const VOLUME: VolumeView = {
   cap: { run: null, total: null },
   planned: { run: 139, bike: 55, strength: 57, total: 251 },
   remaining: { run: 62, bike: 55, strength: 0 },
+  runDPlusM: 0,
 };
 
 it('semaine du plan Claude : vélo prévu, reste à faire, mobilité du matin seulement (D179)', () => {
@@ -39,4 +40,9 @@ it('semaine Campus : matin et soir', () => {
   render(<VolumeCard volume={VOLUME} routines={routines} source="campus" />);
   expect(screen.getByText('4 / 14 routines')).toBeTruthy();
   expect(screen.getByText('Campus')).toBeTruthy();
+});
+
+it('dénivelé de la semaine sous la course (D197)', () => {
+  render(<VolumeCard volume={{ ...VOLUME, runDPlusM: 320 }} routines={routines} source="claude" />);
+  expect(screen.getByText(/prévu 139 · pas de repère · D\+ 320 m/)).toBeTruthy();
 });

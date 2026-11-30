@@ -43,8 +43,10 @@ export function VolumeCard({
           label="Course"
           parts={[{ minutes: week.run, color: 'var(--run)' }]}
           cap={run}
+          {...(volume.planned.run > 0 && { planned: volume.planned.run })}
           remaining={volume.remaining.run}
           plannedColor="color-mix(in srgb, var(--run) 30%, transparent)"
+          {...(volume.runDPlusM > 0 && { extra: `D+ ${volume.runDPlusM} m` })}
         />
         <Row
           icon={<BikeIcon />}
@@ -114,6 +116,7 @@ function Row({
   plannedColor,
   unit,
   note,
+  extra,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -127,6 +130,8 @@ function Row({
   /** Unité autre que les minutes : la ligne affiche « fait / prévu ». */
   unit?: string;
   note?: string;
+  /** Précision ajoutée sous le chiffre (dénivelé de la semaine, D197). */
+  extra?: string;
 }) {
   const done = parts.reduce((n, p) => n + p.minutes, 0);
   const plannedMin = cap?.planned ?? plannedOnly;
@@ -198,6 +203,7 @@ function Row({
           ) : (
             'hors plan · pas de repère'
           )}
+          {extra && ` · ${extra}`}
         </small>
       </span>
     </div>

@@ -21,6 +21,8 @@ export interface BriefActivity {
   runningS?: number;
   /** Course faite à l'intérieur (tapis) : FC en général plus haute (D178). */
   indoor?: boolean;
+  /** Dénivelé positif, en mètres (D197). */
+  elevationGainM?: number;
 }
 
 export interface BriefSession {
@@ -106,6 +108,7 @@ function activityText(a: BriefActivity): string {
       : null,
     a.indoor ? 'tapis' : null,
     a.distanceM ? `${one(a.distanceM / 1000)} km` : null,
+    a.elevationGainM ? `D+ ${a.elevationGainM} m` : null,
     a.avgHr ? `FC ${Math.round(a.avgHr)}` : null,
   ]
     .filter(Boolean)
@@ -132,13 +135,14 @@ function sessionLine(s: BriefSession, today: string): string {
 }
 
 function volume(acts: BriefActivity[]): string {
-  const by = new Map<Sport, { n: number; s: number; m: number }>();
+  const by = new Map<Sport, { n: number; s: number; m: number; up: number }>();
   for (const a of acts) {
     const sport = activitySport(a.type);
-    const v = by.get(sport) ?? { n: 0, s: 0, m: 0 };
+    const v = by.get(sport) ?? { n: 0, s: 0, m: 0, up: 0 };
     v.n += 1;
     v.s += a.durationS;
     v.m += a.distanceM ?? 0;
+    v.up += a.elevationGainM ?? 0;
     by.set(sport, v);
   }
   const order: Sport[] = ['run', 'bike', 'strength', 'other'];
@@ -146,7 +150,8 @@ function volume(acts: BriefActivity[]): string {
     .filter((s) => by.has(s))
     .map((s) => {
       const v = by.get(s)!;
-      return `${SPORT[s]} ${min(v.s)} min en ${v.n}${s === 'run' && v.m ? ` (${one(v.m / 1000)} km)` : ''}`;
+      const run = [v.m ? `${one(v.m / 1000)} km` : null, v.up ? `D+ ${v.up} m` : null].filter(Boolean);
+      return `${SPORT[s]} ${min(v.s)} min en ${v.n}${s === 'run' && run.length ? ` (${run.join(', ')})` : ''}`;
     });
   return parts.length ? parts.join(', ') : 'aucune activité';
 }

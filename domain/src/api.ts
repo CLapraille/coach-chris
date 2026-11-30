@@ -269,6 +269,8 @@ export interface VolumeView {
   planned: { run: number; bike: number; strength: number; total: number };
   /** Minutes des séances qui restent à faire (ni faites ni passées), par sport (D179). */
   remaining: { run: number; bike: number; strength: number };
+  /** Dénivelé positif des courses de la semaine en cours, en mètres (D197). */
+  runDPlusM: number;
 }
 
 export interface RoutineItemView {

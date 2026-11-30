@@ -87,6 +87,7 @@ export const TODAY: TodayView = {
     cap: { run: null, total: null },
     planned: { run: 86, bike: 0, strength: 60, total: 146 },
     remaining: { run: 56, bike: 0, strength: 30 },
+    runDPlusM: 0,
   },
   week: {
     start: '2026-10-05',
