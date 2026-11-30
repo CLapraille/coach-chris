@@ -1,6 +1,7 @@
 import type { DataStatus, SourceName } from '@coach-chris/domain';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApi, useFreshData } from './api.ts';
+import { TABS, depth, parseRoute, routeHash, type Route, type Tab } from './route.ts';
 import { clock, parisDay, shortDate } from './format.ts';
 import { Calendar } from './calendar/Calendar.tsx';
 import { Data } from './data/Data.tsx';
@@ -11,19 +12,34 @@ import { ThemeSwitch } from './theme.tsx';
 import { Today } from './today/Today.tsx';
 import { Loading } from './Loading.tsx';
 
-export const TABS = ["Aujourd'hui", 'Calendrier', 'Saison', 'Mobilité', 'Données'] as const;
-type Tab = (typeof TABS)[number];
-
 export function App() {
-  const [tab, setTab] = useState<Tab>("Aujourd'hui");
-  // Détail de séance ouvert par-dessus l'onglet courant ; « Retour » y ramène.
-  const [session, setSession] = useState<string | null>(null);
+  const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
+  const { tab, session } = route;
   // « Faire les tests » depuis Aujourd'hui : Mobilité s'ouvre sur le formulaire des auto-tests.
   const [openTests, setOpenTests] = useState(false);
+  useEffect(() => {
+    history.replaceState({ depth: depth() }, '', routeHash(parseRoute(location.hash)));
+    const onPop = () => setRoute(parseRoute(location.hash));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const go = (r: Route) => {
+    if (routeHash(r) === routeHash(route)) return;
+    history.pushState({ depth: depth() + 1 }, '', routeHash(r));
+    setRoute(r);
+    window.scrollTo(0, 0);
+  };
   const select = (t: Tab, tests = false) => {
-    setSession(null);
     setOpenTests(tests);
-    setTab(t);
+    go({ tab: t, session: null });
+  };
+  const setSession = (key: string) => go({ tab, session: key });
+  const back = () => {
+    if (depth() > 0) history.back();
+    else {
+      history.replaceState({ depth: 0 }, '', routeHash({ tab, session: null }));
+      setRoute({ tab, session: null });
+    }
   };
   const status = useApi<DataStatus>('/data/status');
   useFreshData();
@@ -43,7 +59,7 @@ export function App() {
         </aside>
         <main>
           {session ? (
-            <SessionDetail key={session} sessionKey={session} onBack={() => setSession(null)} />
+            <SessionDetail key={session} sessionKey={session} onBack={back} />
           ) : tab === "Aujourd'hui" ? (
             <Today
               status={st}
