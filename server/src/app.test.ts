@@ -119,6 +119,17 @@ describe('BFF en lecture', () => {
     expect(w.sessions).toEqual([]);
   });
 
+  it('GET /api/sync/state : synchro en cours visible jusqu’à sa fin (D186)', async () => {
+    const { app, sync } = await syncedApp();
+    expect((await app.inject({ method: 'GET', url: '/api/sync/state' })).json()).toEqual({ running: [] });
+    const pass = sync.run('garmin', 'open');
+    expect((await app.inject({ method: 'GET', url: '/api/sync/state' })).json()).toEqual({
+      running: ['garmin'],
+    });
+    await pass;
+    expect((await app.inject({ method: 'GET', url: '/api/sync/state' })).json()).toEqual({ running: [] });
+  });
+
   it('GET /api/calendar/week : date invalide → 400', async () => {
     const { app } = await syncedApp();
     expect((await app.inject({ method: 'GET', url: '/api/calendar/week?start=demain' })).statusCode).toBe(

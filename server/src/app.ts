@@ -242,6 +242,9 @@ export function buildApp(deps?: AppDeps): FastifyInstance {
     return view ?? reply.code(404).send({ error: 'Séance introuvable' });
   });
 
+  // Synchro en cours (D186) : le front relit ses données quand elle se termine.
+  app.get('/api/sync/state', async () => ({ running: sync.busy?.() ?? [] }));
+
   app.get('/api/data/status', async () => dataStatus(store, clock.today()));
 
   // Check-ins (D159) : jamais dans le futur, sauf le choix du sport d'une séance à venir.

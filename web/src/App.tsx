@@ -1,6 +1,6 @@
 import type { DataStatus, SourceName } from '@coach-chris/domain';
 import { useState } from 'react';
-import { useApi } from './api.ts';
+import { useApi, useFreshData } from './api.ts';
 import { clock, parisDay, shortDate } from './format.ts';
 import { Calendar } from './calendar/Calendar.tsx';
 import { Data } from './data/Data.tsx';
@@ -26,6 +26,7 @@ export function App() {
     setTab(t);
   };
   const status = useApi<DataStatus>('/data/status');
+  useFreshData();
   const st = status.state === 'ready' ? status.data : null;
 
   return (
