@@ -9,8 +9,10 @@ import {
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { PlanSourceTag } from '../PlanSource.tsx';
+import { RoleMark } from '../RoleMark.tsx';
 import {
   SPORT_COLOR,
+  ROLE_MARK,
   SPORT_LABEL,
   decimal,
   plannedMinutes,
@@ -234,6 +236,7 @@ export function Week({
 function Title({ s, onOpen }: { s: WeekSession; onOpen: (key: string) => void }) {
   return (
     <button type="button" className="it-open" onClick={() => onOpen(s.key)}>
+      <RoleMark role={s.trainingType} />
       {sessionLabel(s)}
     </button>
   );
@@ -322,8 +325,8 @@ function PlanItem({
       <div className="m">
         <span title={s.extraMin ? 'Corps de séance + échauffement et retour au calme' : undefined}>
           {plannedMinutes(s)}
-        </span>{' '}
-        · {s.trainingType}
+        </span>
+        {!ROLE_MARK[s.trainingType] && ` · ${s.trainingType}`}
       </div>
       {draggable && days.length > 1 && (
         <select

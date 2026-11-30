@@ -9,6 +9,7 @@ import type {
 import { useState } from 'react';
 import { ActionDialog } from '../actions/ActionDialog.tsx';
 import { PlanSourceTag } from '../PlanSource.tsx';
+import { RoleMark } from '../RoleMark.tsx';
 import { Dose } from '../Dose.tsx';
 import {
   SPORT_COLOR,
@@ -136,6 +137,7 @@ function SessionLine({
     <span className={`wk-s${isNext ? ' next' : ''}`}>
       <i style={{ background: SPORT_COLOR[s.sport] }} />
       <button type="button" className="wk-open" onClick={() => onOpen(s.key)}>
+        <RoleMark role={s.trainingType} />
         {sessionLabel(s)}
       </button>{' '}
       · {plannedMinutes(s)}
