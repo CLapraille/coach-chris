@@ -3973,3 +3973,19 @@ ul.cl-items {
 .role-mark.optional {
   color: var(--muted);
 }
+
+/* ===== Aujourd'hui sur téléphone (D190) : la séance du jour juste après le check-in du pied ===== */
+@media (max-width: 760px) {
+  .grid > .foot {
+    order: -3;
+  }
+  .grid > .review {
+    order: -2;
+  }
+  .grid > .week-card {
+    order: -1;
+  }
+  .fm-bottom.fold {
+    display: none;
+  }
+}

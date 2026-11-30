@@ -1,4 +1,5 @@
 import type { TodayView } from '@coach-chris/domain';
+import { useState } from 'react';
 import { LEVEL_LABEL, READINESS_LABEL, decimal, hoursMinutes, shortDate, signed } from '../format.ts';
 
 const NA = <span className="na">indisponible</span>;
@@ -27,6 +28,7 @@ export function FormCard({ form }: { form: TodayView['form'] }) {
   const n = form.night;
   const bb = n?.bodyBattery;
   const sleep = n?.sleep;
+  const [more, setMore] = useState(false);
   const ready = n?.readiness;
   const hrv = n?.hrv;
   const readyDelta =
@@ -35,7 +37,18 @@ export function FormCard({ form }: { form: TodayView['form'] }) {
     <article className="card s7 form-card">
       <header>
         <span className="label">Forme ce matin</span>
-        <span className="src garmin">Garmin</span>
+        <span>
+          {/* Téléphone (D190) : VFC, récupération et poids repliés sous les trois scores. */}
+          <button
+            type="button"
+            className="btn small phone-only fm-more"
+            aria-expanded={more}
+            onClick={() => setMore(!more)}
+          >
+            {more ? 'Moins' : 'VFC, poids…'}
+          </button>{' '}
+          <span className="src garmin">Garmin</span>
+        </span>
       </header>
       <div className="fm-tiles">
         <Tile
@@ -73,7 +86,7 @@ export function FormCard({ form }: { form: TodayView['form'] }) {
           note={ready?.level ? (READINESS_LABEL[ready.level] ?? ready.level) : undefined}
         />
       </div>
-      <div className="fm-bottom">
+      <div className={`fm-bottom${more ? '' : ' fold'}`}>
         <section className="fm-box fm-hrv" aria-label="VFC des dernières nuits">
           <div className="fm-title">
             <HeartIcon />
