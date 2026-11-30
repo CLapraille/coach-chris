@@ -21,6 +21,20 @@ export const STEP_BACK = 0.8;
 /** Check-ins du pied attendus sur la semaine pour juger la douleur. */
 export const MIN_FOOT_CHECKINS = 3;
 const MIN_RUN_MIN = 15;
+/** Récupération (D192) : nuits avec la VFC sous la plage habituelle qui font tenir le volume. */
+export const HRV_LOW_NIGHTS = 3;
+/** Sommeil moyen sous lequel on tient le volume, en heures. */
+export const SLEEP_MIN_H = 6.5;
+/** Nuits mesurées nécessaires pour juger la VFC ou le sommeil de la semaine. */
+export const MIN_NIGHTS = 4;
+
+/** Nuit de la semaine revue, telle que mesurée par la montre (D192). */
+export interface ReviewNight {
+  hrvMs?: number;
+  /** Bas de la plage habituelle de VFC (Garmin). */
+  hrvLowMs?: number;
+  sleepS?: number;
+}
 
 export interface ReviewSession {
   id: string;
@@ -44,10 +58,12 @@ export interface ReviewInput {
   previousRunMinutes: number[];
   /** Semaine suivante du plan, telle que prévue (sport par défaut pour la séance flexible). */
   next: ReviewSession[];
+  /** Nuits de la semaine revue (D192) ; absentes = la règle de récupération ne s'applique pas. */
+  nights?: ReviewNight[];
 }
 
 export interface ReviewReason {
-  rule: 'pain' | 'checkins' | 'completion' | 'growth' | 'acwr' | 'ok';
+  rule: 'pain' | 'checkins' | 'completion' | 'recovery' | 'growth' | 'acwr' | 'ok';
   level: Level;
   text: string;
 }
@@ -64,6 +80,8 @@ export interface ReviewProposal {
     shinOver: number;
   };
   completion: { fixedDone: number; fixedTotal: number; done: number; total: number };
+  /** Récupération de la semaine (D192) : nuits sous la plage de VFC, sommeil moyen. */
+  recovery: { hrvNights: number; hrvLowNights: number; sleepNights: number; sleepAvgH: number | null };
   volume: {
     actual: number;
     /** Moyenne des 4 dernières semaines (semaine revue comprise) ; `null` sans 4 semaines d'historique. */
@@ -150,6 +168,30 @@ export function weeklyReview(input: ReviewInput): ReviewProposal {
     });
   }
 
+  // Récupération (D192) : une semaine de VFC basse ou de sommeil court fait tenir, jamais alléger à elle seule.
+  const nights = input.nights ?? [];
+  const hrv = nights.filter((n) => n.hrvMs !== undefined && n.hrvLowMs !== undefined);
+  const hrvLowNights = hrv.filter((n) => n.hrvMs! < n.hrvLowMs!).length;
+  const sleeps = nights.flatMap((n) => (n.sleepS ? [n.sleepS / 3600] : []));
+  const sleepAvgH = sleeps.length ? sleeps.reduce((a, b) => a + b, 0) / sleeps.length : null;
+  const recovery = { hrvNights: hrv.length, hrvLowNights, sleepNights: sleeps.length, sleepAvgH };
+  if (hrv.length >= MIN_NIGHTS && hrvLowNights >= HRV_LOW_NIGHTS) {
+    warn = true;
+    reasons.push({
+      rule: 'recovery',
+      level: 'warn',
+      text: `VFC sous ta plage habituelle ${hrvLowNights} nuits sur ${hrv.length} : récupération incomplète, on tient le volume.`,
+    });
+  }
+  if (sleepAvgH !== null && sleeps.length >= MIN_NIGHTS && sleepAvgH < SLEEP_MIN_H) {
+    warn = true;
+    reasons.push({
+      rule: 'recovery',
+      level: 'warn',
+      text: `Sommeil moyen de ${sleepAvgH.toFixed(1).replace('.', ',')} h par nuit : on tient le volume.`,
+    });
+  }
+
   const verdict: Verdict = alert ? 'step-back' : warn ? 'hold' : 'progress';
 
   // Volume de course de la semaine suivante.
@@ -228,6 +270,7 @@ export function weeklyReview(input: ReviewInput): ReviewProposal {
     reasons,
     pain,
     completion,
+    recovery: { ...recovery, sleepAvgH: sleepAvgH === null ? null : Math.round(sleepAvgH * 10) / 10 },
     volume: {
       actual: Math.round(input.runMinutes),
       chronic: chronic === null ? null : Math.round(chronic),
