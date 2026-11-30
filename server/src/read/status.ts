@@ -5,6 +5,7 @@ import {
   mondayOf,
   type DataStatus,
   type SourceName,
+  currentKeys,
 } from '@coach-chris/domain';
 import type { Doc, Store } from '../store/store.ts';
 import type { SyncOrigin, SyncOutcome } from '../sync/sync.ts';
@@ -71,7 +72,9 @@ export async function dataStatus(store: Store, today: string): Promise<DataStatu
   const weekActs = acts.filter(
     (a) => a.startLocal.slice(0, 10) >= monday && a.startLocal.slice(0, 10) <= addDays(monday, 6),
   );
-  const matched = new Set(matchWeek(sessions, weekActs, links).matches.map((m) => m.sessionKey));
+  const matched = new Set(
+    matchWeek(sessions, weekActs, currentKeys(links, sessions)).matches.map((m) => m.sessionKey),
+  );
   const isDone = (s: (typeof sessions)[number]) =>
     s.status === 'done' || (s.source === 'claude' && matched.has(s.key));
 

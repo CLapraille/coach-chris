@@ -6,6 +6,7 @@ import {
   sessionBlocks,
   type PlannedSession,
   type SessionView,
+  findSession,
 } from '@coach-chris/domain';
 import type { McpCaller } from '../mcp/client.ts';
 import type { PlanWeek } from './cache.ts';
@@ -27,7 +28,8 @@ export async function sessionView(
   const weekStart = key.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) return undefined;
   const { view, plan } = await weekData(store, weekStart, today);
-  const session = view.sessions.find((s) => s.key === key);
+  // Lien ouvert avec une ancienne clé (séance déplacée dans un nouveau plan) : même séance (D189).
+  const session = findSession(view.sessions, key);
   if (!session) return undefined;
   const details = plan?.details.get(session.index);
   const out: SessionView = {
@@ -40,7 +42,7 @@ export async function sessionView(
     ...(details?.description && { description: details.description }),
     ...(details?.coachAdvice && { coachAdvice: details.coachAdvice }),
   };
-  const planned = plan?.sessions.find((x) => x.key === key);
+  const planned = plan?.sessions.find((x) => x.key === session.key);
   const claude = plan && planned && (await claudeSessionOf(store, plan, planned));
   if (claude) {
     out.claude = claude.content;

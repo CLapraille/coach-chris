@@ -22,6 +22,7 @@ import {
   type WeekSession,
   type WeekVolume,
   suggestLowImpact,
+  currentKeys,
 } from '@coach-chris/domain';
 import { readCheckin } from './checkin.ts';
 import type { Store } from '../store/store.ts';
@@ -65,7 +66,7 @@ export async function todayView(store: Store, today: string): Promise<TodayView>
       const acts = history.filter(
         (a) => a.startLocal.slice(0, 10) >= w && a.startLocal.slice(0, 10) <= addDays(w, 6),
       );
-      return matchWeek(sessions, acts, historyLinks[i]).matches.flatMap((m) => {
+      return matchWeek(sessions, acts, currentKeys(historyLinks[i]!, sessions)).matches.flatMap((m) => {
         const s = sessions.find((x) => x.key === m.sessionKey)!;
         const done = s.status === 'done' || s.source === 'claude';
         return done && !m.activityId ? [{ day: m.day, sport: s.sport, minutes: s.durationMin }] : [];

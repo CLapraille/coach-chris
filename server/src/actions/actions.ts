@@ -22,6 +22,7 @@ import {
   type CampusBlock,
   type PlannedSession,
   type WeekSession,
+  findSession,
 } from '@coach-chris/domain';
 import type { McpCaller, McpName } from '../mcp/client.ts';
 import type { PlanWeek } from '../read/cache.ts';
@@ -760,8 +761,8 @@ export class Actions {
       throw new ActionError('Séance introuvable', 404);
     const weekStart = mondayOf(sessionKey.slice(0, 10));
     const { view, plan } = await weekData(this.deps.store, weekStart, this.deps.clock.today());
-    const session = view.sessions.find((s) => s.key === sessionKey);
-    const planned = plan?.sessions.find((s) => s.key === sessionKey);
+    const session = findSession(view.sessions, sessionKey);
+    const planned = session && plan?.sessions.find((s) => s.key === session.key);
     if (!session || !planned) throw new ActionError('Séance introuvable', 404);
     return { session, planned, weekStart, details: plan?.details.get(planned.index), plan };
   }
