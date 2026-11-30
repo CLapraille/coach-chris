@@ -4,6 +4,7 @@ import { api, useApi } from '../api.ts';
 import { Loading } from '../Loading.tsx';
 import { decimal } from '../format.ts';
 import { EventForm } from './EventForm.tsx';
+import { Trends } from './Trends.tsx';
 import { BriefCard } from './Brief.tsx';
 import { ImportCard } from './Import.tsx';
 
@@ -127,6 +128,7 @@ export function Season() {
             />
           )}
         </article>
+        <Trends />
         <BriefCard />
         <ImportCard onImported={season.reload} />
       </div>

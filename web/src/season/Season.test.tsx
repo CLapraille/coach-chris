@@ -62,6 +62,7 @@ const calls: { url: string; init?: RequestInit }[] = [];
 beforeEach(() => {
   calls.length = 0;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === '/api/trends') return Response.json({ weeks: [], hrCap: 151, painLimit: 3, shoes: null });
     calls.push({ url, ...(init && { init }) });
     return Response.json(init?.method === 'PUT' ? JSON.parse(String(init.body)) : VIEW);
   });
