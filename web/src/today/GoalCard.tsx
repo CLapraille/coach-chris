@@ -1,9 +1,19 @@
-import type { GoalView } from '@coach-chris/domain';
+import type { BlockView, GoalView } from '@coach-chris/domain';
+import { PlanSourceTag } from '../PlanSource.tsx';
 import { GOAL_LABEL, decimal, hoursMinutes, shortDate } from '../format.ts';
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
-export function GoalCard({ goal, today }: { goal: GoalView | null; today: string }) {
+export function GoalCard({
+  goal,
+  block,
+  today,
+}: {
+  goal: GoalView | null;
+  block: BlockView | null;
+  today: string;
+}) {
+  if (block) return <BlockCard block={block} today={today} />;
   return (
     <article className="card s5">
       <header>
@@ -74,5 +84,70 @@ function Stat({ value, unit }: { value: string | number | undefined; unit: strin
       <b className={`num ${value === undefined ? 'na' : ''}`}>{value ?? '—'}</b>
       <span>{unit}</span>
     </div>
+  );
+}
+
+/** Bloc du plan Claude en cours (D185) : avancement du bloc et prochaine course de la Saison. */
+function BlockCard({ block, today }: { block: BlockView; today: string }) {
+  const left = daysBetween(today, block.end);
+  const n = block.weeks;
+  const race = block.race;
+  return (
+    <article className="card s5">
+      <header>
+        <span className="label">Bloc en cours</span>
+        <PlanSourceTag source="claude" />
+      </header>
+      <div className="goal">
+        <div className="goal-title">
+          <h3>{block.name}</h3>
+          {left >= 0 && <span className="muted num text-lg">J-{left}</span>}
+        </div>
+        <p className="nx-sub">
+          Phase {block.phase}
+          {block.objectif && ` · ${block.objectif}`}
+        </p>
+        <div className="plan">
+          <div
+            className="phase-bar"
+            style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
+            role="img"
+            aria-label={`Semaine ${block.weekIndex} sur ${n}`}
+          >
+            {Array.from({ length: n }, (_, i) => (
+              <b
+                key={i}
+                className={i < block.weekIndex - 1 ? 'done' : i === block.weekIndex - 1 ? 'now' : ''}
+                title={`S${i + 1}`}
+              />
+            ))}
+          </div>
+          <div className="plan-bot">
+            <span>{shortDate(block.start)}</span>
+            <span>
+              S{block.weekIndex}/{n}
+            </span>
+            <span>fin {shortDate(block.end)}</span>
+          </div>
+        </div>
+        <div className="goal-stats">
+          <Stat value={block.sessionsDone} unit={`/ ${block.sessionsTotal} séances`} />
+          <Stat value={block.runMinutes} unit="min courues" />
+          {race ? (
+            <div>
+              <b className="num">J-{race.daysUntil}</b>
+              <span>
+                {race.priority} · {race.name}
+                {race.dateConfirmed
+                  ? ` · ${shortDate(race.date)}`
+                  : ` · ${race.dateLabel ?? shortDate(race.date)} ?`}
+              </span>
+            </div>
+          ) : (
+            <Stat value={undefined} unit="pas de course à venir" />
+          )}
+        </div>
+      </div>
+    </article>
   );
 }

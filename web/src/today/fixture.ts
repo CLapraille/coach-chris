@@ -35,6 +35,7 @@ const days = ['05', '06', '07', '08', '09', '10', '11'].map((d) => `2026-10-${d}
 
 export const TODAY: TodayView = {
   today: '2026-10-08',
+  block: null,
   goal: {
     goalType: 'back-from-injury',
     startDate: '2026-09-28',

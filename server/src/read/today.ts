@@ -27,6 +27,7 @@ import { readCheckin } from './checkin.ts';
 import type { Store } from '../store/store.ts';
 import { activeGoal, activities, night, planWeek, weighIns, type PlanWeek } from './cache.ts';
 import { eveningSlots, mobilityToday } from './mobility.ts';
+import { blockView } from './block.ts';
 import { runningById } from './running.ts';
 import { weekData } from './week.ts';
 
@@ -83,13 +84,16 @@ export async function todayView(store: Store, today: string): Promise<TodayView>
 
   return {
     today,
-    goal: goal
-      ? {
-          ...goal,
-          ...(plan?.cycleDescription && { description: plan.cycleDescription }),
-          ...(plan?.goalWeek && { weekIndex: plan.goalWeek.index }),
-        }
-      : null,
+    // Un objectif Campus terminé n'est plus « en cours » (D185).
+    goal:
+      goal && goal.endDate >= today
+        ? {
+            ...goal,
+            ...(plan?.cycleDescription && { description: plan.cycleDescription }),
+            ...(plan?.goalWeek && { weekIndex: plan.goalWeek.index }),
+          }
+        : null,
+    block: await blockView(store, plan, today),
     nextSession: upcoming[0] ? withDetails(upcoming[0], plan) : null,
     thenSession: upcoming[1] ?? null,
     form: {

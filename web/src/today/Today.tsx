@@ -67,7 +67,7 @@ export function Today({
           onOpenCalendar={() => onNavigate('Calendrier')}
           onChanged={res.reload}
         />
-        <GoalCard goal={t.goal} today={t.today} />
+        <GoalCard goal={t.goal} block={t.block} today={t.today} />
         <VolumeCard volume={t.volume} routines={t.week.routines} source={t.week.plan?.source ?? null} />
         <MobilityCard
           mobility={t.mobility}
