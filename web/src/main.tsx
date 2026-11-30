@@ -14,6 +14,11 @@ if (API_BASE) void fetch(`${API_BASE}/api/health`).catch(() => undefined);
 // La connexion se termine avant le premier rendu (retour de redirection Entra).
 await initAuth();
 
+// Hors connexion (D194) : copie de l'app pour l'ouvrir sans réseau. En production seulement (Vite sert le reste).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

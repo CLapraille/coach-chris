@@ -3997,3 +3997,13 @@ ul.cl-items {
 .reminder p {
   margin: 0;
 }
+
+/* ===== Hors connexion (D194) ===== */
+.offline {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--warn) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line));
+}

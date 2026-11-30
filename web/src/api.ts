@@ -12,7 +12,76 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Hors connexion (D194) : chaque lecture réussie (GET) est gardée dans le navigateur ; sans réseau, la dernière
+ * copie est servie et l'app l'indique (bandeau « Hors connexion »). Les écritures, elles, échouent normalement.
+ */
+const CACHE_PREFIX = 'cc-api:';
+/** Au-delà, une réponse n'est pas gardée (le stockage du navigateur est limité à quelques Mo). */
+const CACHE_MAX_CHARS = 1_500_000;
+
+/** Données servies hors connexion : heure de la plus ancienne copie affichée ; `null` en ligne. */
+let offlineSince: string | null = null;
+const offlineListeners = new Set<(at: string | null) => void>();
+function setOffline(at: string | null) {
+  const next = at === null ? null : offlineSince && offlineSince < at ? offlineSince : at;
+  if (next === offlineSince) return;
+  offlineSince = next;
+  for (const l of offlineListeners) l(next);
+}
+
+/** Heure des données affichées quand l'app est hors connexion ; `null` en ligne. */
+export function useOffline(): string | null {
+  const [at, setAt] = useState(offlineSince);
+  useEffect(() => {
+    offlineListeners.add(setAt);
+    return () => {
+      offlineListeners.delete(setAt);
+    };
+  }, []);
+  return at;
+}
+
+function saved<T>(path: string): { at: string; data: T } | null {
+  try {
+    const raw = localStorage.getItem(CACHE_PREFIX + path);
+    return raw ? (JSON.parse(raw) as { at: string; data: T }) : null;
+  } catch {
+    return null;
+  }
+}
+
+function save(path: string, data: unknown) {
+  try {
+    const raw = JSON.stringify({ at: new Date().toISOString(), data });
+    if (raw.length <= CACHE_MAX_CHARS) localStorage.setItem(CACHE_PREFIX + path, raw);
+  } catch {
+    // Stockage plein ou bloqué : l'app marche sans copie.
+  }
+}
+
+/** Panne réseau (et non réponse d'erreur du serveur) : fetch rejeté, ou MSAL sans connexion. */
+const networkError = (e: unknown) =>
+  e instanceof TypeError ||
+  (e instanceof Error && 'errorCode' in e && e.errorCode === 'no_network_connectivity');
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const read = !init?.method || init.method === 'GET';
+  if (!read) return request<T>(path, init);
+  try {
+    const data = await request<T>(path, init);
+    save(path, data);
+    setOffline(null);
+    return data;
+  } catch (e) {
+    const copy = networkError(e) ? saved<T>(path) : null;
+    if (!copy) throw e;
+    setOffline(copy.at);
+    return copy.data;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}/api${path}`, {
     ...init,
     headers: {

@@ -1,6 +1,6 @@
 import type { DataStatus, SourceName } from '@coach-chris/domain';
 import { useEffect, useState } from 'react';
-import { useApi, useFreshData } from './api.ts';
+import { useApi, useFreshData, useOffline } from './api.ts';
 import { TABS, depth, parseRoute, routeHash, type Route, type Tab } from './route.ts';
 import { clock, parisDay, shortDate } from './format.ts';
 import { Calendar } from './calendar/Calendar.tsx';
@@ -43,6 +43,7 @@ export function App() {
   };
   const status = useApi<DataStatus>('/data/status');
   useFreshData();
+  const offline = useOffline();
   const st = status.state === 'ready' ? status.data : null;
 
   return (
@@ -58,6 +59,11 @@ export function App() {
           <ThemeSwitch />
         </aside>
         <main>
+          {offline && (
+            <p className="offline" role="status">
+              Hors connexion · données du {shortDate(parisDay(offline))} à {clock(offline)}
+            </p>
+          )}
           {session ? (
             <SessionDetail key={session} sessionKey={session} onBack={back} />
           ) : tab === "Aujourd'hui" ? (
