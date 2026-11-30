@@ -7,6 +7,8 @@ import {
   type PlannedSession,
   type SessionView,
   findSession,
+  indoorRun,
+  rulesFor,
 } from '@coach-chris/domain';
 import type { McpCaller } from '../mcp/client.ts';
 import type { PlanWeek } from './cache.ts';
@@ -61,10 +63,12 @@ export async function sessionView(
     out.activityError = e instanceof Error ? e.message : String(e);
     return out;
   }
+  // Course sur tapis : plafond de FC relevé de quelques battements (D193).
+  out.rules = rulesFor(indoorRun(out.activity.type));
   // Écart étape par étape seulement pour une course envoyée sur la montre : ses tours portent l'index d'étape.
   const indexed = out.activity.laps.some((l) => l.workoutStepIndex !== undefined);
   if (session.sport === 'run' && indexed && details?.exercisesBlocks?.length) {
-    out.deviation = compareSteps(plannedSteps(details.exercisesBlocks), out.activity.laps);
+    out.deviation = compareSteps(plannedSteps(details.exercisesBlocks), out.activity.laps, out.rules);
   }
   return out;
 }

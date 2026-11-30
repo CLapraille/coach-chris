@@ -273,6 +273,7 @@ function Summary({ view, activity: a }: { view: SessionView; activity: ActivityD
             <b>{a.avgHr}</b>
             <small>
               {a.maxHr !== undefined && `max ${a.maxHr} · `}plafond course {view.rules.runMaxHr}
+              {view.rules.indoorMarginBpm !== undefined && ` (tapis +${view.rules.indoorMarginBpm})`}
             </small>
           </div>
         )}
@@ -492,6 +493,8 @@ function Intervals({ view, activity: a }: { view: SessionView; activity: Activit
         bpm (haut de ta zone 2 Garmin course), cadence de course. Marche : durée ±
         {Math.round(view.rules.durationTolerance * 100)} %, cadence &lt; {view.rules.cadenceRunMin} pas/min.
         Les tours enregistrés après la dernière étape du programme sont « après la séance ».
+        {view.rules.indoorMarginBpm !== undefined &&
+          ` Course sur tapis : plafond relevé de ${view.rules.indoorMarginBpm} bpm, car à allure égale la FC y est en général un peu plus haute (chaleur, pas de vent). Règle de l'app, pas une mesure.`}
       </details>
     </section>
   );

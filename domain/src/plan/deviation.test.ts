@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { S1_3_BLOCKS, S1_3_LAPS } from '../fixtures/run-s1-3.ts';
-import { compareSteps, plannedSteps, stepLaps } from './deviation.ts';
+import { DEFAULT_RULES, compareSteps, plannedSteps, rulesFor, stepLaps } from './deviation.ts';
 
 describe('plannedSteps', () => {
   it('déplie 8 × (2′ course + 1′ marche) en 16 étapes, 24 min', () => {
@@ -96,4 +96,13 @@ describe('compareSteps, tour automatique de la montre (S2-3 du 10/10)', () => {
   it('stepLaps laisse intacts des tours déjà un par étape', () => {
     expect(stepLaps(laps.slice(2, 4))).toEqual(laps.slice(2, 4));
   });
+});
+
+it('course sur tapis : plafond de FC relevé de 5 bpm (D193)', () => {
+  expect(rulesFor(false)).toBe(DEFAULT_RULES);
+  expect(rulesFor(true)).toEqual({ ...DEFAULT_RULES, runMaxHr: 156, indoorMarginBpm: 5 });
+  const planned = [{ kind: 'run' as const, durationS: 600 }];
+  const laps = [{ n: 1, durationS: 600, movingS: 600, avgHr: 154, avgCadence: 160, workoutStepIndex: 0 }];
+  expect(compareSteps(planned, laps).steps[0]!.issues).toEqual(['hr-too-high']);
+  expect(compareSteps(planned, laps, rulesFor(true)).steps[0]!.issues).toEqual([]);
 });
