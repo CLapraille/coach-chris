@@ -82,10 +82,10 @@ export function Today({
         <SignalsCard signals={t.signals} today={t} />
       </div>
       <footer className="note">
-        Sources : Garmin Connect (disponibilité, VFC, sommeil, Body Battery, stress, activités, poids) et
-        Campus Coach (plan, séances, statuts) via les serveurs MCP. « Calculé » : règle ou table propre à
-        CoachChris, détaillée dans chaque signal. Valeurs absentes affichées comme indisponibles, jamais
-        estimées.
+        Sources : Garmin Connect (disponibilité, VFC, sommeil, Body Battery, stress, activités, poids), le
+        plan rédigé avec Claude et importé dans l'app, et Campus Coach (plan, séances, statuts) via les
+        serveurs MCP. « Calculé » : règle ou table propre à CoachChris, détaillée dans chaque signal. Valeurs
+        absentes affichées comme indisponibles, jamais estimées.
       </footer>
     </section>
   );

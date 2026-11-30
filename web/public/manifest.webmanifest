@@ -1,7 +1,7 @@
 {
   "name": "CoachChris",
   "short_name": "CoachChris",
-  "description": "Cockpit d'entraînement : plan Campus, données Garmin, mobilité.",
+  "description": "Cockpit d'entraînement : plan Claude ou Campus, données Garmin, mobilité.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",
