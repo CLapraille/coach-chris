@@ -76,9 +76,26 @@ export const SPORT_COLOR: Record<Sport, string> = {
 
 export { sessionShort };
 
-export function sessionLabel(s: { sport: Sport; name: string; displayName: string }): string {
+/** Rôles du plan Claude montrés par un pictogramme plutôt qu'en toutes lettres (D184). */
+export const ROLE_MARK: Record<string, { icon: 'key' | 'optional'; label: string }> = {
+  Clé: { icon: 'key', label: 'Séance clé' },
+  Optionnelle: { icon: 'optional', label: 'Séance optionnelle' },
+};
+
+/** « Séance clé : … », « Séance optionnelle – … » : préfixe redondant avec le pictogramme du rôle (D184). */
+const ROLE_PREFIX = /^s[ée]ance\s+(cl[ée]|option+elle)\s*[:·–—-]\s*/i;
+
+export function sessionLabel(s: {
+  sport: Sport;
+  name: string;
+  displayName: string;
+  trainingType?: string;
+}): string {
   const short = sessionShort(s.name);
-  return short ? `${SPORT_LABEL[s.sport]} ${short}` : s.displayName;
+  if (short) return `${SPORT_LABEL[s.sport]} ${short}`;
+  if (!s.trainingType || !ROLE_MARK[s.trainingType]) return s.displayName;
+  const rest = s.displayName.replace(ROLE_PREFIX, '');
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : s.displayName;
 }
 
 export const GOAL_LABEL: Record<string, string> = {

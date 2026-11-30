@@ -3952,3 +3952,24 @@ ul.cl-items {
   justify-items: center;
   gap: 6px;
 }
+
+/* ===== Rôle d'une séance du plan Claude en pictogramme (D184) ===== */
+.role-mark {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+.role-mark svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.role-mark.key {
+  color: var(--warn);
+}
+.role-mark.optional {
+  color: var(--muted);
+}
