@@ -3,6 +3,7 @@ import { useApi } from '../api.ts';
 import { needsSignIn, signIn } from '../auth.ts';
 import { clock, longDate } from '../format.ts';
 import { FootCard } from './FootCard.tsx';
+import { ReminderCard } from './ReminderCard.tsx';
 import { ReviewCard } from './ReviewCard.tsx';
 import { FormCard } from './FormCard.tsx';
 import { GoalCard } from './GoalCard.tsx';
@@ -19,7 +20,7 @@ export function Today({
   onOpenSession,
 }: {
   status: DataStatus | null;
-  onNavigate: (tab: 'Calendrier' | 'Mobilité') => void;
+  onNavigate: (tab: 'Calendrier' | 'Mobilité' | 'Saison') => void;
   /** Onglet Mobilité, formulaire des auto-tests ouvert. */
   onOpenTests: () => void;
   onOpenSession: (key: string) => void;
@@ -57,6 +58,9 @@ export function Today({
         {/* Check-in du matin d'abord (D159), puis l'ordre choisi par l'utilisateur (D138). */}
         <FootCard key={t.today} today={t.today} foot={t.checkin.foot} onChanged={res.reload} />
         <ReviewCard today={t.today} onChanged={res.reload} />
+        {t.planReminder && (
+          <ReminderCard reminder={t.planReminder} onOpenSeason={() => onNavigate('Saison')} />
+        )}
         <FormCard form={t.form} />
         <WeekCard
           week={t.week}

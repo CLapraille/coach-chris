@@ -57,3 +57,23 @@ export async function blockView(
     }),
   };
 }
+
+/** Jours restants avant la fin du bloc à partir desquels on rappelle d'écrire le suivant (jeudi pour un dimanche). */
+export const REMINDER_DAYS = 3;
+
+/** Rappel de fin de bloc (D191). */
+export async function planReminder(
+  store: Store,
+  plan: PlanWeek | undefined,
+  block: BlockView | null,
+  today: string,
+): Promise<{ kind: 'ending' | 'ended'; end: string } | null> {
+  if (block) {
+    const left = Math.round((Date.parse(block.end) - Date.parse(today)) / 86_400_000);
+    return !block.nextPlanned && left <= REMINDER_DAYS ? { kind: 'ending', end: block.end } : null;
+  }
+  if (plan?.sessions.length) return null;
+  const previous = await planWeek(store, addDays(mondayOf(today), -7));
+  const end = previous?.source === 'claude' ? previous.claude?.block.end : undefined;
+  return end && end < today ? { kind: 'ended', end } : null;
+}

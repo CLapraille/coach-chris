@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { importPlan } from '../plan/claude.ts';
 import { MemoryStore } from '../store/store.ts';
-import { blockView } from './block.ts';
+import { mondayOf } from '@coach-chris/domain';
+import { blockView, planReminder } from './block.ts';
 import { planWeek } from './cache.ts';
 import { setWithoutWatch } from './links.ts';
 
@@ -52,4 +53,22 @@ it('bloc Claude en cours : avancement, séances faites, pas de bloc suivant (D18
   });
   expect(block?.race).toBeUndefined();
   expect(await blockView(store, undefined, '2026-11-27')).toBeNull();
+});
+
+it('rappel de fin de bloc : à 3 jours de la fin sans bloc suivant, puis la semaine sans plan (D191)', async () => {
+  const store = new MemoryStore();
+  await importPlan(store, PLAN, { now: NOW });
+  const at = async (today: string) => {
+    const plan = await planWeek(store, mondayOf(today));
+    return planReminder(store, plan, await blockView(store, plan, today), today);
+  };
+  expect(await at('2026-12-02')).toBeNull(); // mercredi : 4 jours avant la fin
+  expect(await at('2026-12-03')).toEqual({ kind: 'ending', end: '2026-12-06' });
+  expect(await at('2026-12-08')).toEqual({ kind: 'ended', end: '2026-12-06' });
+  // Bloc suivant importé : plus de rappel.
+  const next = structuredClone(PLAN);
+  next.block = { ...next.block, id: 'b2', name: 'Base 2', start: '2026-12-07', end: '2026-12-13' };
+  next.weeks = [{ index: 1, start: '2026-12-07', sessions: [session('d', '2026-12-08')] }];
+  await importPlan(store, next, { now: NOW });
+  expect(await at('2026-12-03')).toBeNull();
 });

@@ -28,7 +28,7 @@ import { readCheckin } from './checkin.ts';
 import type { Store } from '../store/store.ts';
 import { activeGoal, activities, night, planWeek, weighIns, type PlanWeek } from './cache.ts';
 import { eveningSlots, mobilityToday } from './mobility.ts';
-import { blockView } from './block.ts';
+import { blockView, planReminder } from './block.ts';
 import { readLinks } from './links.ts';
 import { runningById } from './running.ts';
 import { weekData } from './week.ts';
@@ -54,6 +54,7 @@ export async function todayView(store: Store, today: string): Promise<TodayView>
       Promise.all(historyWeeks.map((w) => planWeek(store, w))),
       Promise.all(historyWeeks.map((w) => readLinks(store, w))),
     ]);
+  const block = await blockView(store, plan, today);
   const lastNight = nights.at(-1);
   const yesterday = nights.at(-2);
 
@@ -101,7 +102,8 @@ export async function todayView(store: Store, today: string): Promise<TodayView>
             ...(plan?.goalWeek && { weekIndex: plan.goalWeek.index }),
           }
         : null,
-    block: await blockView(store, plan, today),
+    block,
+    planReminder: await planReminder(store, plan, block, today),
     nextSession: upcoming[0] ? withDetails(upcoming[0], plan) : null,
     thenSession: upcoming[1] ?? null,
     form: {

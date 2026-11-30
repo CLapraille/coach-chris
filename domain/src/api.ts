@@ -342,6 +342,11 @@ export interface TodayView {
   goal: GoalView | null;
   /** Bloc Claude en cours (D185) ; `null` si la semaine suit Campus ou n'a pas de plan. */
   block: BlockView | null;
+  /**
+   * Rappel de fin de bloc (D191) : `ending` = le bloc Claude finit dans 3 jours ou moins sans bloc suivant importé ;
+   * `ended` = cette semaine n'a pas de plan et le bloc Claude précédent est terminé.
+   */
+  planReminder: { kind: 'ending' | 'ended'; end: string } | null;
   nextSession: NextSession | null;
   /** Séance à faire après la prochaine. */
   thenSession: WeekSession | null;

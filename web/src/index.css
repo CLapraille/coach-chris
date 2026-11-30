@@ -3979,7 +3979,8 @@ ul.cl-items {
   .grid > .foot {
     order: -3;
   }
-  .grid > .review {
+  .grid > .review,
+  .grid > .reminder {
     order: -2;
   }
   .grid > .week-card {
@@ -3988,4 +3989,11 @@ ul.cl-items {
   .fm-bottom.fold {
     display: none;
   }
+}
+
+.reminder {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+}
+.reminder p {
+  margin: 0;
 }
