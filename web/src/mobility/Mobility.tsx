@@ -485,7 +485,7 @@ function DemosLayout({
 }: {
   code: string;
   setCode: (c: string) => void;
-  plan?: { code: string; name: string };
+  plan?: { code: string; name: string; instruction: string };
 }) {
   const e = plan ? null : exercise(code);
   const name = plan?.name ?? e!.name;
@@ -522,6 +522,7 @@ function DemosLayout({
         <figcaption>
           <b>{plan ? name : `${code} · ${name}`}</b>
           {video && <VideoLink url={video} />}
+          {plan && <span>{plan.instruction}</span>}
           {e && (
             <>
               <span className="demo-meta">

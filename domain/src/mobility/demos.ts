@@ -1,3 +1,5 @@
+import { byCode } from './library.ts';
+
 /**
  * Démonstrations des exercices de renforcement et de mobilité (D167) : animation du mannequin (D80) quand une
  * figure existe, et toujours un lien de recherche vidéo. Le lien est une recherche, pas une vidéo choisie :
@@ -61,24 +63,105 @@ const FIGURES: [RegExp, string][] = [
   [/jambes au mur/, 'R1'],
 ];
 
-/** Figures dessinées pour le plan Claude (D167), listées dans la bibliothèque de démonstrations. */
-export const PLAN_FIGURES: { code: string; name: string }[] = [
-  { code: 'X1', name: 'Fente (statique, arrière, marchée)' },
-  { code: 'X2', name: 'Squat poids du corps' },
-  { code: 'X3', name: 'Soulevé de terre roumain sur une jambe' },
-  { code: 'X4', name: 'Montée mollet genou fléchi (soléaire)' },
-  { code: 'X5', name: 'Montées sur pointes' },
-  { code: 'X6', name: 'Relevés tibial dos au mur' },
-  { code: 'X7', name: 'Pont fessier sur une jambe' },
-  { code: 'X8', name: 'Planche latérale' },
-  { code: 'X9', name: 'Dead bug' },
-  { code: 'X10', name: 'Bird dog' },
-  { code: 'X11', name: 'Glissement nerveux sciatique assis' },
-  { code: 'X12', name: 'Glissement nerveux sciatique allongé' },
-  { code: 'X13', name: 'Marche latérale élastique' },
-  { code: 'X14', name: 'Montées de genoux sur place' },
-  { code: 'X15', name: 'Respiration ventrale' },
+/** Figures dessinées pour le plan Claude (D167), listées dans la bibliothèque de démonstrations, avec leur consigne (D202). */
+export const PLAN_FIGURES: { code: string; name: string; instruction: string }[] = [
+  {
+    code: 'X1',
+    name: 'Fente (statique, arrière, marchée)',
+    instruction:
+      'Grand pas, descends le genou arrière vers le sol sans le poser, buste droit. Genou avant au-dessus de la cheville ; remonte en poussant dans le talon avant.',
+  },
+  {
+    code: 'X2',
+    name: 'Squat poids du corps',
+    instruction:
+      'Pieds largeur de hanches, hanches en arrière comme pour t’asseoir, genoux dans l’axe des pieds, talons au sol, dos droit. Descends tant que tu restes gainé.',
+  },
+  {
+    code: 'X3',
+    name: 'Soulevé de terre roumain sur une jambe',
+    instruction:
+      'Sur une jambe, genou légèrement fléchi : bascule le buste en avant en tendant l’autre jambe derrière, dos plat, bassin horizontal. Remonte en serrant le fessier.',
+  },
+  {
+    code: 'X4',
+    name: 'Montée mollet genou fléchi (soléaire)',
+    instruction:
+      'Sur une marche, genou plié d’environ 30° : monte sur la pointe, puis redescends lentement sous le niveau de la marche. Le genou reste plié tout du long.',
+  },
+  {
+    code: 'X5',
+    name: 'Montées sur pointes',
+    instruction:
+      'Debout, monte sur la pointe des pieds, poids sur le gros orteil, tiens une seconde, redescends lentement.',
+  },
+  {
+    code: 'X6',
+    name: 'Relevés tibial dos au mur',
+    instruction:
+      'Dos au mur, talons à 20–30 cm du mur, jambes tendues : relève la pointe des pieds le plus haut possible, puis repose lentement.',
+  },
+  {
+    code: 'X7',
+    name: 'Pont fessier sur une jambe',
+    instruction:
+      'Sur le dos, un pied au sol, l’autre jambe tendue en l’air : monte le bassin en poussant dans le talon jusqu’à aligner épaule, hanche et genou, bassin horizontal.',
+  },
+  {
+    code: 'X8',
+    name: 'Planche latérale',
+    instruction:
+      'Sur le côté, coude sous l’épaule, jambes tendues l’une sur l’autre : monte le bassin pour aligner chevilles, hanches et épaules, sans laisser tomber la hanche. Plus facile : genoux au sol.',
+  },
+  {
+    code: 'X9',
+    name: 'Dead bug',
+    instruction:
+      'Sur le dos, bras vers le plafond, hanches et genoux à 90°. Allonge un bras derrière la tête et la jambe opposée sans toucher le sol, bas du dos plaqué au sol ; expire en allongeant, alterne.',
+  },
+  {
+    code: 'X10',
+    name: 'Bird dog',
+    instruction:
+      'À quatre pattes, mains sous les épaules, genoux sous les hanches : tends un bras devant et la jambe opposée derrière, dos plat, bassin immobile. Tiens 2 s, reviens, alterne.',
+  },
+  {
+    code: 'X11',
+    name: 'Glissement nerveux sciatique assis',
+    instruction:
+      'Assis au bord d’une chaise, dos arrondi : tends la jambe en relevant la tête, puis plie-la en baissant la tête. Mouvement fluide, sans douleur ni fourmillement qui dure.',
+  },
+  {
+    code: 'X12',
+    name: 'Glissement nerveux sciatique allongé',
+    instruction:
+      'Sur le dos, tiens la cuisse à la verticale : tends la jambe jusqu’à une légère tension derrière la cuisse, puis plie-la. Sans forcer, sans douleur ni fourmillement qui dure.',
+  },
+  {
+    code: 'X13',
+    name: 'Marche latérale élastique',
+    instruction:
+      'Élastique au-dessus des genoux, en demi-flexion : pas chassés sur le côté, élastique toujours tendu, genoux poussés vers l’extérieur, buste stable.',
+  },
+  {
+    code: 'X14',
+    name: 'Montées de genoux sur place',
+    instruction:
+      'Sur place, monte les genoux à hauteur de hanche en alternant, appuis sur l’avant du pied, bras qui accompagnent.',
+  },
+  {
+    code: 'X15',
+    name: 'Respiration ventrale',
+    instruction:
+      'Sur le dos, genoux pliés, une main sur le ventre, l’autre sur la poitrine : inspire par le nez en gonflant le ventre (la main du haut bouge peu), expire lentement par la bouche.',
+  },
 ];
+
+/** Consigne d'une figure (D202) : celle de la bibliothèque de mobilité, sinon celle des figures du plan. */
+export function figureInstruction(code: string | undefined): string | undefined {
+  if (!code) return undefined;
+  return byCode.get(code)?.instruction ?? PLAN_FIGURES.find((f) => f.code === code)?.instruction;
+}
 
 /** Étapes d'échauffement cardio (marche, course, vélo, rameur) : pas des exercices à démontrer. */
 const NOT_AN_EXERCISE =

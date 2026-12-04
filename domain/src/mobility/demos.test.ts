@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demoFor } from './demos.ts';
+import { PLAN_FIGURES, demoFor, figureInstruction } from './demos.ts';
 
 describe('demoFor (D167)', () => {
   it('relie chaque exercice du plan à sa figure', () => {
@@ -77,4 +77,12 @@ it('variantes de nom courantes : même démonstration (D201)', () => {
   // Les noms plus précis gardent leur figure.
   expect(fig('Fente basse, fléchisseurs de hanche')).toBe('H2');
   expect(fig('Fente latérale assistée')).toBe('H7');
+});
+
+it('chaque figure a une consigne écrite (D202)', () => {
+  expect(figureInstruction('X9')).toMatch(/bas du dos plaqué au sol/);
+  expect(figureInstruction('C6')).toBeTruthy();
+  expect(figureInstruction('M1')).toBeTruthy();
+  expect(figureInstruction(undefined)).toBeUndefined();
+  for (const f of PLAN_FIGURES) expect(figureInstruction(f.code)!.length).toBeGreaterThan(40);
 });
