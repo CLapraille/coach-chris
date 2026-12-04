@@ -173,3 +173,36 @@ it('plan Claude : séance faite sans montre, marquée faite au jour choisi (D182
   });
   vi.useRealTimers();
 });
+
+it('course du plan Claude : temps couru et échauffement / retour au calme séparés (D200)', async () => {
+  const view: SessionView = {
+    ...VIEW,
+    session: {
+      ...run,
+      durationMin: 30,
+      extraMin: 17,
+      status: 'done',
+      match: { day: '2026-10-08', method: 'rule', confidence: 'sure', reason: '', activityId: '1' },
+    },
+    deviation: null,
+    activity: {
+      ...VIEW.activity!,
+      durationS: 2880,
+      laps: [lap(1, 480, 110, 112), lap(2, 1860, 140, 162), lap(3, 540, 105, 100)],
+    },
+    claude: {
+      id: 'facile',
+      date: '2026-10-08',
+      role: 'fixe',
+      variants: [{ sport: 'course', titre: 'Course facile', dureeMin: 30, corps: [] }],
+    },
+  };
+  vi.stubGlobal('fetch', async () => Response.json(view));
+  render(<SessionDetail sessionKey="k" onBack={() => {}} />);
+  const pva = await screen.findByLabelText('Prévu vs réalisé');
+  expect(within(pva).getByText('Course')).toBeTruthy();
+  expect(within(pva).getByText('temps couru · prévu 30:00 · +3 %')).toBeTruthy();
+  expect(within(pva).getByText('Échauffement et retour au calme')).toBeTruthy();
+  expect(within(pva).getByText('marche · prévu 17:00 · exact')).toBeTruthy();
+  expect(within(pva).getByText('Total')).toBeTruthy();
+});

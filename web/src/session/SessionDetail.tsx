@@ -1,6 +1,7 @@
 import {
   FEEL_LABEL,
   addDays,
+  runningSeconds,
   FEEL_VALUES,
   type ActionRequest,
   type ActivityDetail,
@@ -231,26 +232,78 @@ function Detail({ view, onBack, reload }: { view: SessionView; onBack: () => voi
   );
 }
 
+/**
+ * Réalisé face au prévu, avec l'écart en %. `tolerance` colore l'écart (vert dans la tolérance) ; sans elle,
+ * l'écart est donné pour information (échauffement et retour au calme, D200).
+ */
+function Gap({
+  label,
+  doneS,
+  plannedS,
+  note,
+  tolerance,
+}: {
+  label: string;
+  doneS: number;
+  plannedS: number;
+  note?: string;
+  tolerance?: number;
+}) {
+  const gap = plannedS ? doneS / plannedS - 1 : 0;
+  const cls = tolerance === undefined ? undefined : Math.abs(gap) <= tolerance ? 'ok' : 'w';
+  return (
+    <div className="pv">
+      <span className="label">{label}</span>
+      <b>{mmss(doneS)}</b>
+      <small className={cls}>
+        {note && `${note} · `}prévu {mmss(plannedS)}
+        {plannedS > 0 &&
+          ` · ${Math.abs(gap) < 0.01 ? 'exact' : `${gap > 0 ? '+' : '−'}${Math.round(Math.abs(gap) * 100)} %`}`}
+      </small>
+    </div>
+  );
+}
+
 function Summary({ view, activity: a }: { view: SessionView; activity: ActivityDetail }) {
   const d = view.deviation;
   const inWorkout = d ? d.steps.flatMap((st) => (st.lap ? [st.lap as LapView] : [])) : a.laps;
   const doneS = d ? inWorkout.reduce((n, l) => n + l.durationS, 0) : a.durationS;
   // Sans programme montre (plan Claude), l'activité entière se compare à la durée totale prévue (D178).
   const planned = d ? view.session.durationMin * 60 : plannedTotalS(view.session);
-  const gap = planned ? doneS / planned - 1 : 0;
   const dist = d ? inWorkout.reduce((n, l) => n + (l.distanceM ?? 0), 0) : (a.distanceM ?? 0);
   const afterLaps = d ? a.laps.slice(a.laps.findLastIndex((l) => l.workoutStepIndex !== undefined) + 1) : [];
+  const s = view.session;
+  // Course du plan Claude sans programme montre (D200) : temps couru face au corps de séance, et le reste
+  // (marche d'échauffement et de retour au calme, tours sous la cadence de course) face aux routines prévues.
+  const split = !d && s.sport === 'run' && !!s.extraMin && a.laps.length > 0;
+  const runS = split ? runningSeconds(a, a.laps, view.rules.cadenceRunMin) : 0;
   return (
     <>
       <div className="pva">
-        <div className="pv">
-          <span className="label">Séance</span>
-          <b>{mmss(doneS)}</b>
-          <small className={Math.abs(gap) <= view.rules.durationTolerance ? 'ok' : 'w'}>
-            prévu {mmss(planned)} ·{' '}
-            {Math.abs(gap) < 0.01 ? 'exact' : `${gap > 0 ? '+' : '−'}${Math.round(Math.abs(gap) * 100)} %`}
-          </small>
-        </div>
+        {split ? (
+          <>
+            <Gap
+              label="Course"
+              doneS={runS}
+              plannedS={s.durationMin * 60}
+              note="temps couru"
+              tolerance={view.rules.durationTolerance}
+            />
+            <Gap
+              label="Échauffement et retour au calme"
+              doneS={a.durationS - runS}
+              plannedS={(s.extraMin ?? 0) * 60}
+              note="marche"
+            />
+            <div className="pv">
+              <span className="label">Total</span>
+              <b>{mmss(a.durationS)}</b>
+              <small>prévu {mmss(planned)}</small>
+            </div>
+          </>
+        ) : (
+          <Gap label="Séance" doneS={doneS} plannedS={planned} tolerance={view.rules.durationTolerance} />
+        )}
         {d && (
           <div className="pv">
             <span className="label">Étapes</span>
