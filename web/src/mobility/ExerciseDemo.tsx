@@ -1,4 +1,4 @@
-import { demoFor } from '@coach-chris/domain';
+import { demoFor, figureInstruction } from '@coach-chris/domain';
 import { useState } from 'react';
 import { Figure } from './Figure.tsx';
 
@@ -27,6 +27,10 @@ export function ExerciseDemo({ name, code }: { name: string; code?: string }) {
             <Figure code={demo.figure} label={`Démonstration : ${name}`} className="demo-fig" />
           ) : (
             <span className="faint">Pas encore d'animation pour cet exercice.</span>
+          )}
+          {/* Consigne de la figure (D202), utile quand le plan n'en donne pas. */}
+          {figureInstruction(demo.figure) && (
+            <span className="demo-how">{figureInstruction(demo.figure)}</span>
           )}
           <VideoLink url={demo.videoUrl} />
         </span>

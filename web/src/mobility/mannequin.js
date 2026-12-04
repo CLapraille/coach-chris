@@ -282,15 +282,20 @@ const Mannequin = (function () {
     T1: { hi: ['torso'], glow: 'spine', T: 2200, H: 600,
       base: { uaNs: .86, faNs: .86, uaFs: .86, faFs: .86, anchor: { j: 'pelvis', x: 86, y: G - 45 }, torso: 92, shN: -90, shF: -90, ftN: -90, ftF: -90, ik: { armN: [140, G - 3, -1], armF: [136, G - 3, -1] } },
       A: { bend: -22, hd: 35 }, B: { bend: 16, hd: 125 } },
-    T2: { custom: function (g, t, el, C, G) {
-        var px = 112, py = G - 5, rot = -42 * t;
-        [G - 8, G - 21].forEach(function (y) { g.appendChild(el('circle', { cx: 176, cy: y, r: 6.5, fill: C.far })); });
-        g.appendChild(el('line', { x1: px, y1: G - 6, x2: px + 50, y2: G - 6, stroke: C.far, 'stroke-width': 7, 'stroke-linecap': 'round' }));
-        g.appendChild(el('ellipse', { cx: px, cy: G - 26, rx: 12, ry: 22, fill: C.hi, opacity: .85, transform: 'rotate(' + rot + ' ' + px + ' ' + py + ')' }));
-        var r = rot * R, S = { x: px + 36 * Math.sin(r), y: py - 36 * Math.cos(r) }; // épaule du dessus, tourne avec le thorax
-        var H = v(S, 50, 88 + 202 * t);
-        g.appendChild(el('line', { x1: S.x, y1: S.y, x2: H.x, y2: H.y, stroke: C.near, 'stroke-width': 7, 'stroke-linecap': 'round', opacity: .95 }));
-      } },
+    // Livre ouvert, vu de dessus (D202) : allongé sur le côté, hanches et genoux à 90°, le bras du dessus part
+    // devant, passe au-dessus du thorax et s'ouvre derrière ; le regard suit la main. Raccourci quand il est vertical.
+    T2: { hi: ['uaN', 'faN', 'torso'], glow: 'sho', T: 900, H: 250,
+      decor: function (svg, el, C, G) {
+        svg.appendChild(el('rect', { x: 40, y: 34, width: 170, height: 132, rx: 8, fill: C.surf, stroke: C.line }));
+        var t = el('text', { x: 48, y: 28, 'font-size': 10, fill: C.muted }); t.textContent = 'vue de dessus, allongé sur le côté'; svg.appendChild(t);
+      },
+      base: { anchor: { j: 'pelvis', x: 150, y: 98 }, torso: -90, thN: 0, shN: 90, thF: 0, shF: 90, ftN: 180, ftF: 180, ftNs: .5, ftFs: .5, uaF: 0, faF: 0 },
+      K: [{ uaN: 2, faN: 2, hd: -90 },
+          { uaN: 2, faN: 2, uaNs: .2, faNs: .2, hd: -90 },
+          { uaN: 178, faN: 178, uaNs: .2, faNs: .2, hd: -110 },
+          { uaN: 178, faN: 178, hd: -125 },
+          { uaN: 178, faN: 178, uaNs: .2, faNs: .2, hd: -110 },
+          { uaN: 2, faN: 2, uaNs: .2, faNs: .2, hd: -90 }] },
     R1: { hi: ['thN', 'shN', 'thF', 'shF'], T: 3000, H: 1200, decor: wall(134, 12, 60),
       base: mix(SUP, { anchor: { j: 'pelvis', x: 124, y: G - 8 }, thN: 178, shN: 178, ftN: 205, thF: 182, shF: 182, ftF: 210 }),
       A: { bend: 0 }, B: { bend: 3 } },
@@ -329,24 +334,30 @@ const Mannequin = (function () {
       base: { anchor: { j: 'sho', x: 72, y: G - 8 }, hd: -90, ik: { legN: [162, G - 4, 1] }, ftN: 90, uaN: 86, faN: 88, uaF: 86, faF: 88 },
       A: { torso: -90, thF: 140, shF: 140, ftF: 230 }, B: { torso: -66, thF: 112, shF: 112, ftF: 202 } },
     // Planche latérale sur l'avant-bras : le bassin monte puis tient.
-    X8: { hi: ['torso'], glow: 'pelvis', T: 1800, H: 1200,
-      base: { ftN: 170, ftF: 170, uaN: 0, faN: -90, uaF: 120, faF: 120 },
-      A: { anchor: { j: 'pelvis', x: 124, y: G - 10 }, torso: -115, thN: 85, shN: 85, thF: 85, shF: 85 },
-      B: { anchor: { j: 'pelvis', x: 124, y: G - 22 }, torso: -100, thN: 77, shN: 77, thF: 77, shF: 77 } },
+    // Planche latérale sur l'avant-bras, vue de face (D202) : coude sous l'épaule, le bassin monte jusqu'à
+    // aligner chevilles, hanches et épaules ; bras du dessus vers le plafond.
+    X8: { hi: ['torso', 'thN'], glow: 'pelvis', T: 1800, H: 1400,
+      base: { uaN: 0, faN: 90, faNs: .45, uaF: 180, faF: 180, ftN: 168, ftF: 168, ftNs: .45, ftFs: .45 },
+      A: { anchor: { j: 'pelvis', x: 114, y: G - 9 }, torso: -112, hd: -112, thN: 87, shN: 87, thF: 87, shF: 87 },
+      B: { anchor: { j: 'pelvis', x: 114, y: G - 20 }, torso: -101, hd: -101, thN: 78, shN: 78, thF: 78, shF: 78 } },
     // Dead bug : bras et jambe opposés s'allongent, bas du dos collé au sol.
     X9: { hi: ['thN', 'uaF'], glow: 'spine', T: 1700, H: 500,
       base: mix(SUP, { ftN: 180, ftF: 180 }),
       A: { thN: 180, shN: 90, thF: 180, shF: 90, uaN: 180, faN: 180, uaF: 180, faF: 180 },
-      B: { thN: 98, shN: 96, ftN: 186, thF: 180, shF: 90, uaN: 180, faN: 180, uaF: -88, faF: -88 } },
+      // Bras tendu au-dessus de la tête, au ras du sol sans le traverser (D202).
+      B: { thN: 98, shN: 96, ftN: 186, thF: 180, shF: 90, uaN: 180, faN: 180, uaF: -100, faF: -100 } },
     // Bird dog : à quatre pattes, bras et jambe opposés tendus.
     X10: { hi: ['thN', 'uaF'], glow: 'spine', T: 1700, H: 600,
       base: { uaNs: .86, faNs: .86, uaFs: .86, faFs: .86, anchor: { j: 'pelvis', x: 86, y: G - 45 }, torso: 92, shF: -90, ftF: -90, ftN: -90 },
       A: { thN: 0, shN: -90, ik: { armN: [140, G - 3, -1], armF: [136, G - 3, -1] } },
-      B: { thN: -88, shN: -90, ftN: -180, ik: { armN: [140, G - 3, -1] }, uaF: 95, faF: 95 } },
+      // Jambe tendue en arrière : pied fléchi, orteils vers le sol (D202).
+      B: { thN: -88, shN: -90, ftN: 0, ik: { armN: [140, G - 3, -1] }, uaF: 95, faF: 95 } },
     // Glissement nerveux sciatique assis : jambe tendue tête haute, jambe pliée tête basse.
-    X11: { hi: ['thN', 'shN'], glow: at('kneeN', 'ankN', .5), decor: chair,
-      base: mix(SEAT, { thN: 88, ik: { legF: [138, G - 3, 1] } }),
-      A: { shN: 0, ftN: 90, hd: 150 }, B: { shN: 82, ftN: 170, hd: 196 } },
+    // Dos arrondi, buste penché (position « slump », D202) : la tête monte quand la jambe se tend, descend quand
+    // elle se plie, pour faire glisser le nerf sans le mettre en tension.
+    X11: { hi: ['thN', 'shN', 'torso'], glow: at('kneeN', 'ankN', .5), decor: chair,
+      base: mix(SEAT, { thN: 88, torso: 166, bend: 7, uaN: 40, faN: 75, uaF: 40, faF: 75, ik: { legF: [138, G - 3, 1] } }),
+      A: { shN: 0, ftN: 90, hd: 140 }, B: { shN: 82, ftN: 170, hd: 196 } },
     // Glissement nerveux sciatique allongé : cuisse tenue à la verticale, la jambe se tend.
     X12: { hi: ['shN'], glow: at('kneeN', 'ankN', .5),
       base: mix(SUP, { thF: 90, shF: 90, ftF: 180, thN: 178, ik: { armN: { to: 'kneeN', dy: 8, b: 1 }, armF: { to: 'kneeN', dy: 12, b: 1 } } }),
@@ -367,7 +378,8 @@ const Mannequin = (function () {
           { thN: 0, shN: 0, thF: 0, shF: 0, uaN: 0, faN: 30, uaF: 0, faF: 30 }] },
     // Respiration ventrale, allongé genoux pliés : le ventre monte et descend.
     X15: { hi: ['torso'], glow: 'spine', T: 3000, H: 1000,
-      base: mix(SUP, { ftN: 90, ftF: 90, ik: { legN: [168, G - 4, 1], legF: [164, G - 4, 1], armN: { to: 'pelvis', dx: -20, dy: -10, b: 1 } }, uaF: 88, faF: 88 }),
+      // Une main sur le ventre, l'autre sur la poitrine (D202).
+      base: mix(SUP, { ftN: 90, ftF: 90, ik: { legN: [168, G - 4, 1], legF: [164, G - 4, 1], armN: { to: 'pelvis', dx: -16, dy: -11, b: 1 }, armF: { to: 'sho', dx: 18, dy: -9, b: 1 } } }),
       A: { bend: 0 }, B: { bend: -9 } }
   };
   return {

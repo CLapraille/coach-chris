@@ -26,3 +26,9 @@ it('rien pour une étape cardio', () => {
   const { container } = render(<ExerciseDemo name="Marche rapide" />);
   expect(container.textContent).toBe('');
 });
+
+it('la démo donne la consigne écrite de l’exercice (D202)', () => {
+  render(<ExerciseDemo name="Dead bug" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Voir la démo : Dead bug' }));
+  expect(screen.getByText(/bas du dos plaqué au sol/)).toBeTruthy();
+});
