@@ -60,3 +60,21 @@ describe('demoFor (D167)', () => {
     expect(demoFor('Hanche 90/90, transitions', 'H1')?.figure).toBe('H1');
   });
 });
+
+it('variantes de nom courantes : même démonstration (D201)', () => {
+  const fig = (n: string) => demoFor(n)?.figure;
+  expect(fig('Mollets excentriques sur une marche')).toBe('C6');
+  expect(fig('Élévations des mollets')).toBe('C6');
+  expect(fig('Tibial antérieur dos au mur')).toBe('X6');
+  expect(fig('Hip thrust au sol')).toBe('H9');
+  expect(fig('Glissement du sciatique')).toBe('X11');
+  expect(fig('Étirement du fascia plantaire')).toBe('P4');
+  expect(fig('Doming')).toBe('P3');
+  expect(fig('Long fléchisseur de l’hallux')).toBe('P1');
+  expect(fig('Relevés des orteils')).toBe('P1');
+  expect(fig('Fentes arrière alternées')).toBe('X1');
+  expect(fig('Gainage latéral')).toBe('X8');
+  // Les noms plus précis gardent leur figure.
+  expect(fig('Fente basse, fléchisseurs de hanche')).toBe('H2');
+  expect(fig('Fente latérale assistée')).toBe('H7');
+});

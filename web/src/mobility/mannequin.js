@@ -149,10 +149,11 @@ const Mannequin = (function () {
     // ---------- Hanche
     H1: { front: true, hi: ['thN', 'thF'], T: 1500, H: 500, glow: ['hipN', 'hipF'],
       base: { anchor: { j: 'pelvis', x: 120, y: G - 12 }, uaN: 22, faN: 8, uaF: -22, faF: -8, ftN: 90, ftF: -90, ftNs: .5, ftFs: .5 },
+      // Genoux pliés à 90° qui basculent ensemble d'un côté puis de l'autre (le tibia avant vient vers soi).
       K: [{ pts: { kneeN: [150, G - 46], ankN: [168, G - 4], kneeF: [90, G - 46], ankF: [72, G - 4] } },
-          { pts: { kneeN: [164, G - 7], ankN: [168, G - 4], kneeF: [124, G - 8], ankF: [72, G - 4] } },
+          { pts: { kneeN: [168, G - 8], ankN: [150, G - 4], kneeF: [130, G - 8], ankF: [86, G - 5] } },
           { pts: { kneeN: [150, G - 46], ankN: [168, G - 4], kneeF: [90, G - 46], ankF: [72, G - 4] } },
-          { pts: { kneeN: [116, G - 8], ankN: [168, G - 4], kneeF: [76, G - 7], ankF: [72, G - 4] } }] },
+          { pts: { kneeN: [110, G - 8], ankN: [154, G - 5], kneeF: [72, G - 8], ankF: [90, G - 4] } }] },
     H2: {
       hi: ['thN'], glow: at('pelvis', 'kneeN', .25), decor: cushion(80),
       base: { anchor: { j: 'ankF', x: 150, y: G - 3 }, ftF: 90, ftN: -95, shN: -90 },
@@ -196,6 +197,22 @@ const Mannequin = (function () {
       decor: function (svg, el, C, G) { svg.appendChild(el('rect', { x: 40, y: 18, width: 160, height: G - 18, fill: C.surf, opacity: .6 })); },
       base: { anchor: { j: 'ankF', x: 112, y: G - 3 }, ftF: -90, ftFs: .5, ftNs: .5, uaN: 105, faN: 150, uaF: -105, faF: -150, uaNs: .65, faNs: .55, uaFs: .65, faFs: .55 },
       A: { thN: -28, shN: -30, ftN: -90 }, B: { thN: 42, shN: 40, ftN: 90 } },
+    // ---------- Réveil musculaire du matin (M1–M4), debout de profil sauf la rotation du buste.
+    M1: { hi: ['uaN', 'faN', 'uaF', 'faF'], glow: 'handN', T: 700, H: 150,
+      base: { anchor: { j: 'pelvis', x: 120, y: G - 82 }, torso: 180, ftN: 90, ftF: 90 },
+      A: { uaN: 90, faN: 90, uaF: 88, faF: 88 }, B: { uaN: -45, faN: -45, uaF: -42, faF: -42 } },
+    M2: { hi: ['uaN', 'faN'], T: 800, H: 100,
+      base: { anchor: { j: 'pelvis', x: 120, y: G - 82 }, torso: 180, ftN: 90, ftF: 90 },
+      A: { uaN: 155, faN: 155, uaF: -40, faF: -40 }, B: { uaN: -40, faN: -40, uaF: 155, faF: 155 } },
+    M3: { hi: ['thN', 'thF'], T: 700, H: 250,
+      base: { anchor: { j: 'pelvis', x: 120, y: G - 82 }, torso: 180, ftN: 90, ftF: 90, shN: 0, shF: 0 },
+      K: [{ thN: 85, thF: 0, uaN: 50, faN: 90, uaF: 40, faF: 85 },
+          { thN: 0, thF: 0, uaN: -70, faN: -70, uaF: -65, faF: -65, torso: 184 },
+          { thN: 0, thF: 85, uaN: 40, faN: 85, uaF: 50, faF: 90 },
+          { thN: 0, thF: 0, uaN: -70, faN: -70, uaF: -65, faF: -65, torso: 184 }] },
+    M4: { front: true, hi: ['torso', 'uaN', 'uaF'], T: 1000, H: 200,
+      base: { anchor: { j: 'pelvis', x: 120, y: G - 82 }, torso: 180, ftN: 90, ftF: -90, ftNs: .5, ftFs: .5, thN: 4, thF: -4, shN: 4, shF: -4 },
+      A: { uaN: 90, faN: 90, uaF: 60, faF: 85, torso: 176 }, B: { uaN: -60, faN: -85, uaF: -90, faF: -90, torso: 184 } },
     // ---------- Pied
     P1: { hi: ['ftN'], glow: 'ballN', decor: wall(197, 12),
       base: { anchor: { j: 'ankN', x: 180, y: G - 3 }, ftN: 90, ttN: 150, ftF: 90, ik: { legF: [152, G - 3, 1], armN: [195, G - 118, -1], armF: [195, G - 110, -1] } },
@@ -279,9 +296,11 @@ const Mannequin = (function () {
       A: { bend: 0 }, B: { bend: 3 } },
     // ---------- Renforcement et mobilité du plan Claude (D167)
     // Fente : statique, arrière ou marchée (pied avant à droite, pied arrière sur la pointe).
-    X1: { hi: ['thN', 'thF'], glow: 'kneeN', T: 1600, H: 400,
-      base: { torso: 180, uaN: 2, faN: 0, uaF: -2, faF: 0, ftN: 90, ftF: 140, ik: { legN: [156, G - 4, 1], legF: [78, G - 6, -1] } },
-      A: { anchor: { j: 'pelvis', x: 116, y: G - 80 } }, B: { anchor: { j: 'pelvis', x: 112, y: G - 52 } } },
+    // Fente de profil : le genou arrière descend vers le sol, appui sur l'avant du pied arrière, buste droit.
+    X1: { hi: ['thN', 'thF'], glow: 'kneeF', T: 1600, H: 400,
+      base: { torso: 180, uaN: 2, faN: 0, uaF: -2, faF: 0, ftN: 90, ftF: 150, ftFs: .8 },
+      A: { anchor: { j: 'pelvis', x: 112, y: G - 78 }, ik: { legN: [150, G - 4, 1], legF: [74, G - 10, 1] } },
+      B: { anchor: { j: 'pelvis', x: 108, y: G - 48 }, ik: { legN: [150, G - 4, 1], legF: [74, G - 10, 1] } } },
     // Squat poids du corps : hanches en arrière, bras devant pour l'équilibre.
     X2: { hi: ['thN', 'thF'], glow: 'kneeN', T: 1600, H: 400,
       base: { ftN: 90, ftF: 90, ik: { legN: [128, G - 4, 1], legF: [124, G - 4, 1] } },
