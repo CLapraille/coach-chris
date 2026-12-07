@@ -211,6 +211,15 @@ export function claudeWhooshWorkout(input: {
         push(e.type, e.dureeMin, e.ftp, interval);
         if (e.recup) push('E_Normal', e.recup.dureeMin, e.recup.ftp, interval);
       }
+    } else if (Array.isArray(e.ftp)) {
+      // Rampe (échauffement, retour au calme) en paliers E_Normal : MyWhoosh n'affichait pas les étapes
+      // E_WarmUp / E_CoolDown envoyées par l'API (retour du 07/12, D203). Un palier toutes les 2 min environ.
+      const [from, to] = e.ftp;
+      const n = Math.max(2, Math.round(e.dureeMin / 2));
+      for (let i = 0; i < n; i++) {
+        const ftp = Math.round((from + ((to - from) * i) / (n - 1)) * 100) / 100;
+        push('E_Normal', e.dureeMin / n, ftp);
+      }
     } else push(e.type, e.dureeMin, e.ftp);
   }
   const time = steps.reduce((s, x) => s + (x.Time as number), 0);

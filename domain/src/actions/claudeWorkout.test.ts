@@ -85,19 +85,22 @@ describe('claudeWhooshWorkout', () => {
   it('déplie les répétitions avec un même IntervalId et totalise le temps', () => {
     const w = claudeWhooshWorkout({ sessionKey: '2026-11-30#2#s2-mer-flex', name: 'Vélo tempo', plan });
     const steps = w.WorkoutStepsArray as Record<string, unknown>[];
-    expect(steps).toHaveLength(8);
-    expect(steps.map((s) => s.IntervalId)).toEqual([0, 1, 1, 1, 1, 1, 1, 0]);
-    expect(steps[0]).toMatchObject({
-      StepType: 'E_WarmUp',
-      Power: 0,
-      StartPower: 0.5,
-      EndPower: 0.72,
-      Time: 600,
-    });
-    expect(steps[1]).toMatchObject({ StepType: 'E_Normal', Power: 0.82, Time: 420 });
+    // Échauffement 10 min → 5 paliers de 2 min ; retour au calme 5 min → 3 paliers (D203).
+    expect(steps).toHaveLength(5 + 6 + 3);
+    expect(steps.map((s) => s.IntervalId)).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0]);
+    expect(steps.slice(0, 5).map((s) => [s.StepType, s.Power, s.Time])).toEqual([
+      ['E_Normal', 0.5, 120],
+      ['E_Normal', 0.55, 120],
+      ['E_Normal', 0.61, 120],
+      ['E_Normal', 0.67, 120],
+      ['E_Normal', 0.72, 120],
+    ]);
+    expect(steps[5]).toMatchObject({ StepType: 'E_Normal', Power: 0.82, Time: 420 });
+    expect(steps.slice(11).map((s) => s.Power)).toEqual([0.5, 0.48, 0.45]);
+    expect(steps.every((s) => s.StepType === 'E_Normal')).toBe(true);
     expect(w).toMatchObject({
       Name: 'CC · Vélo tempo',
-      StepCount: 8,
+      StepCount: 14,
       Time: 600 + 3 * 600 + 300,
       IsIntervals: true,
     });
