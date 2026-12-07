@@ -129,7 +129,7 @@ it('vélo du plan Claude vers MyWhoosh ; refusé sur la montre (D160)', async ()
   const r = await t.confirm(p.token);
   expect(r.ok).toBe(true);
   const w = (t.mywhoosh.calls[0]!.args.workouts as { Name: string; StepCount: number }[])[0]!;
-  expect([w.Name, w.StepCount]).toEqual(['CC · Vélo endurance · 25/11', 2]);
+  expect([w.Name, w.StepCount]).toEqual(['CC · Vélo endurance · 25/11', 6]);
   await t.app.close();
 });
 

@@ -386,6 +386,7 @@ Contexte : le bloc Campus de retour de blessure finit le 22/11 ; l'utilisateur a
   - respiration ventrale : une main sur le ventre, l'autre sur la poitrine (le bras partait vers la tête).
 
   Chaque figure a maintenant une consigne écrite (`figureInstruction`) : celle de la bibliothèque, ou celle ajoutée aux 15 figures du plan Claude. Elle s'affiche sous la démo, dans la bibliothèque et à côté de chaque exercice du plan.
+- ✅ **D203 Échauffement et retour au calme MyWhoosh en paliers** (retour du 07/12 : « l'échauffement n'est pas repris dans le workout » MyWhoosh) : les rampes du plan (`E_WarmUp`, `E_CoolDown`, puissance de départ et d'arrivée, `Power` à 0) partaient telles quelles, alors que seules les étapes à puissance fixe (`E_Normal`) apparaissaient dans MyWhoosh. Une rampe est désormais envoyée en paliers `E_Normal` d'environ 2 min, de la puissance de départ à celle d'arrivée (échauffement 10 min 50 → 72 % FTP : 5 paliers de 2 min). Cause non confirmée côté MyWhoosh (pas d'accès à l'API ici) : les paliers utilisent le seul type d'étape dont l'affichage est constaté. À vérifier au prochain envoi.
 
 ## Actions en attente côté utilisateur
 
