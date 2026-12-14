@@ -212,6 +212,39 @@ export interface ClaudeContentVariant {
   corps: ClaudeItem[];
   cooldown?: ClaudeRoutine & { id: string };
   kinomap?: string;
+  /** Durée du plan avant que la revue du dimanche la raccourcisse (D204). */
+  dureePlanMin?: number;
+}
+
+/**
+ * Durée retenue à la revue (D204) reportée dans le contenu : « 55 min continu » devient « 50 min continu »
+ * dans les blocs du corps et l'étape de course de même durée sur la montre, pour que le détail de séance
+ * et la montre disent la même chose que le Calendrier.
+ */
+export function retimeVariant<T extends { dureeMin: number; corps: ClaudeItem[] }>(v: T, to: number): T {
+  const from = v.dureeMin;
+  if (from === to) return v;
+  const lead = new RegExp(`^${from}(\\s?min)`);
+  return {
+    ...v,
+    dureeMin: to,
+    corps: v.corps.map((c) =>
+      c.bloc && lead.test(c.bloc) ? { ...c, bloc: c.bloc.replace(lead, `${to}$1`) } : c,
+    ),
+  };
+}
+
+/** Étapes « montre » du plan avec l'étape de course de la durée d'origine ramenée à la durée retenue (D204). */
+export function retimeWatch(montre: unknown, from: number, to: number): unknown {
+  if (from === to || !Array.isArray(montre)) return montre;
+  return montre.map((step: unknown) =>
+    step &&
+    typeof step === 'object' &&
+    (step as { type?: unknown }).type === 'run' &&
+    (step as { dureeMin?: unknown }).dureeMin === from
+      ? { ...step, dureeMin: to }
+      : step,
+  );
 }
 
 /** Contenu d'une séance Claude pour le détail de séance (D156). */
@@ -231,6 +264,8 @@ export function claudeContent(
   routines: Record<string, ClaudeRoutine>,
   flexDefault: FlexDefault = 'velo',
   swap?: ClaudeSport,
+  /** Durée retenue à la revue du dimanche pour la variante affichée (D161, D204). */
+  dureeMin?: number,
 ): ClaudeContent {
   const routine = (id: string | null | undefined) =>
     id && routines[id] ? { ...routines[id], id } : undefined;
@@ -255,6 +290,11 @@ export function claudeContent(
     date: s.date,
     role: s.role,
     ...(s.pourquoi && { pourquoi: s.pourquoi }),
-    variants: [toVariant(first, first.sport), ...others.map(([k, v]) => toVariant(v, k))],
+    variants: [
+      dureeMin && dureeMin !== first.dureeMin
+        ? { ...toVariant(retimeVariant(first, dureeMin), first.sport), dureePlanMin: first.dureeMin }
+        : toVariant(first, first.sport),
+      ...others.map(([k, v]) => toVariant(v, k)),
+    ],
   };
 }

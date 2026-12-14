@@ -7,6 +7,7 @@ import {
   type CampusSessionDetails,
   type CachedActivity,
   type CampusWeek,
+  type FlexDefault,
   type GoalView,
   type Night,
   type PlannedSession,
@@ -91,7 +92,10 @@ export interface PlanWeek {
   goalWeek?: { index: number; durationInWeeks: number };
   cycleDescription?: string;
   /** Plan Claude de la semaine (contenu des séances, routines), quand il est la source active (D153). */
-  claude?: Pick<ClaudePlanDoc, 'block' | 'week' | 'routines' | 'athlete'>;
+  claude?: Pick<ClaudePlanDoc, 'block' | 'week' | 'routines' | 'athlete'> & {
+    /** Sport de la séance flexible retenu pour la semaine : revue acceptée, sinon réglage (D161, D204). */
+    flex?: FlexDefault;
+  };
 }
 
 /**
@@ -130,6 +134,7 @@ export async function planWeek(
           week: c.week,
           routines: c.routines,
           ...(c.athlete && { athlete: c.athlete }),
+          flex: review?.flex ?? settings.flexDefault,
         },
       };
     }

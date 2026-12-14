@@ -4,6 +4,7 @@ import {
   claudeContent,
   fromClaudeWeek,
   planProblems,
+  retimeWatch,
   type ClaudePlanFile,
   type ClaudeWeek,
 } from './claude.ts';
@@ -137,5 +138,44 @@ describe('claudeContent', () => {
     expect(c.variants).toHaveLength(1);
     expect(c.variants[0]!.cooldown).toBeUndefined();
     expect(c.role).toBe('fixe');
+  });
+
+  it('reporte la durée retenue à la revue dans le corps de séance (D204)', () => {
+    const longue = {
+      ...WEEK.sessions[0]!,
+      dureeMin: 55,
+      corps: [
+        {
+          bloc: '55 min continu',
+          cible: 'FC ≤ 140',
+          consigne: 'Arrête-toi à 45 min si le tibia dépasse 3/10.',
+        },
+        { bloc: '4 × 20 s accélérations' },
+      ],
+    };
+    const v = claudeContent(longue, routines, 'velo', undefined, 50).variants[0]!;
+    expect(v.dureeMin).toBe(50);
+    expect(v.dureePlanMin).toBe(55);
+    expect(v.corps.map((c) => c.bloc)).toEqual(['50 min continu', '4 × 20 s accélérations']);
+    expect(v.corps[0]!.consigne).toContain('45 min');
+    // Durée inchangée : rien n'est signalé.
+    expect(claudeContent(longue, routines, 'velo', undefined, 55).variants[0]!.dureePlanMin).toBeUndefined();
+  });
+});
+
+describe('retimeWatch', () => {
+  it("ramène l'étape de course de la durée d'origine à la durée retenue (D204)", () => {
+    const montre = [
+      { type: 'warmup', note: 'Échauffement' },
+      { type: 'run', dureeMin: 55, cible: { fc: [null, 140] } },
+      { type: 'cooldown', dureeMin: 5 },
+    ];
+    expect(retimeWatch(montre, 55, 50)).toEqual([
+      { type: 'warmup', note: 'Échauffement' },
+      { type: 'run', dureeMin: 50, cible: { fc: [null, 140] } },
+      { type: 'cooldown', dureeMin: 5 },
+    ]);
+    expect(retimeWatch(montre, 55, 55)).toBe(montre);
+    expect(retimeWatch('texte libre', 55, 50)).toBe('texte libre');
   });
 });

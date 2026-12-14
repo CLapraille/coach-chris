@@ -132,6 +132,11 @@ function Variant({ v }: { v: ClaudeContentVariant }) {
       {v.warmup && <Routine label="Avant" r={v.warmup} />}
       <div className="cl-phase">
         <h4 className="label">Corps de séance · {v.dureeMin} min</h4>
+        {v.dureePlanMin !== undefined && (
+          <p className="cl-note">
+            Raccourcie par la revue du dimanche : {v.dureePlanMin} → {v.dureeMin} min.
+          </p>
+        )}
         <ul className="cl-items">
           {v.corps.map((c, i) => (
             <Item key={i} c={c} />

@@ -8,6 +8,8 @@ import {
   type SessionView,
   findSession,
   indoorRun,
+  resolveVariant,
+  retimeWatch,
   rulesFor,
 } from '@coach-chris/domain';
 import type { McpCaller } from '../mcp/client.ts';
@@ -82,10 +84,15 @@ export async function claudeSessionOf(store: Store, plan: PlanWeek, planned: Pla
   if (!raw || planned.source !== 'claude') return undefined;
   const [settings, day] = await Promise.all([readSettings(store), readCheckin(store, raw.date)]);
   const checkin = day?.sessions?.[raw.id];
+  // Durée du Calendrier (revue du dimanche comprise, D161) reportée dans le détail et la montre (D204).
+  // Même sport que le Calendrier pour la séance flexible : celui de la revue acceptée, sinon le réglage.
+  const flex = plan.claude!.flex ?? settings.flexDefault;
+  const from = resolveVariant(raw, flex, checkin?.swap).dureeMin;
+  const to = planned.durationMin ?? from;
   return {
-    raw,
+    raw: { ...raw, montre: retimeWatch(raw.montre, from, to) },
     athlete: plan.claude!.athlete ?? {},
     checkin,
-    content: claudeContent(raw, plan.claude!.routines, settings.flexDefault, checkin?.swap),
+    content: claudeContent(raw, plan.claude!.routines, flex, checkin?.swap, to),
   };
 }
