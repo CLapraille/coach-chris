@@ -1,4 +1,5 @@
 import { S2_DETAILS, S2_WEEK } from '@coach-chris/domain/fixtures/campus-s2';
+import http from 'node:http';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
 import { ToolError, type McpCaller } from './mcp/client.ts';
@@ -418,6 +419,34 @@ describe('Calendrier', () => {
     const reset = await app.inject({ method: 'DELETE', url: '/api/calendar/week/2026-10-05/placement' });
     expect(reset.json().manual).toBe(false);
     expect(dayOf(reset.json(), 'Retour_Blessure_S2_3')).toBe('2026-10-10');
+  });
+
+  it('un DELETE sans corps envoyé en chunked, sans content-type, passe (proxy Azure, 14/12)', async () => {
+    const { app } = await syncedApp();
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    try {
+      const { port } = app.server.address() as { port: number };
+      const status = await new Promise<number | undefined>((resolve, reject) => {
+        const req = http.request(
+          {
+            host: '127.0.0.1',
+            port,
+            path: '/api/calendar/week/2026-10-05/placement',
+            method: 'DELETE',
+            headers: { 'transfer-encoding': 'chunked' },
+          },
+          (res) => {
+            res.resume();
+            res.on('end', () => resolve(res.statusCode));
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+      expect(status).toBe(200);
+    } finally {
+      await app.close();
+    }
   });
 
   it('vue mois : les semaines qui recouvrent octobre, disponibilité et routines par jour', async () => {
