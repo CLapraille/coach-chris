@@ -103,6 +103,13 @@ function nextMonth(m: string): string {
 
 export function buildApp(deps?: AppDeps): FastifyInstance {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test' });
+  // Un DELETE sans corps peut arriver en « chunked » vide et sans content-type derrière le proxy d'Azure Container Apps :
+  // Fastify répondait 415 « Unsupported Media Type » (Annuler la revue, retour du 14/12). Un corps vide est accepté,
+  // tout autre corps d'un type inconnu reste refusé.
+  app.addContentTypeParser('*', { parseAs: 'string' }, (_req, body, done) => {
+    if (body === '') return done(null, undefined);
+    done(Object.assign(new Error('Unsupported Media Type'), { statusCode: 415 }), undefined);
+  });
 
   app.get('/api/health', async () => ({ status: 'ok' }));
   if (!deps) return app;
