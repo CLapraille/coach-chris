@@ -27,7 +27,7 @@ import {
   setWeekSource,
 } from './plan/claude.ts';
 import { BRIEF_WEEKS, claudeBriefText } from './read/brief.ts';
-import { planWeek } from './read/cache.ts';
+import { activities, planWeek } from './read/cache.ts';
 import { readCheckins, setFoot, setSessionCheckin } from './read/checkin.ts';
 import { addToInbox, listInbox, removeFromInbox } from './read/inbox.ts';
 import { acceptReview, cancelReview, ReviewError, reviewView, reviewWeekFor } from './read/review.ts';
@@ -35,7 +35,8 @@ import { acceptBlock, BlockError, mobilityView, saveTests, setRoutineLog } from 
 import { sessionView } from './read/session.ts';
 import { dataStatus } from './read/status.ts';
 import { todayView } from './read/today.ts';
-import { removeLink, setLink, setWithoutWatch } from './read/links.ts';
+import { forgetActivity, removeLink, setLink, setWithoutWatch } from './read/links.ts';
+import { carryRange } from './read/carryover.ts';
 import { trendsView } from './read/trends.ts';
 import { moveInWeek, PlacementError, resetWeek, weekData, weekView } from './read/week.ts';
 import type { McpCaller } from './mcp/client.ts';
@@ -205,9 +206,17 @@ export function buildApp(deps?: AppDeps): FastifyInstance {
     if (!session || session.status === 'skipped') {
       return reply.code(409).send({ error: 'Séance introuvable dans cette semaine' });
     }
-    if (!view.activities.some((a) => a.id === b.data.activityId)) {
-      return reply.code(409).send({ error: 'Activité introuvable dans cette semaine' });
+    // Rattrapage (D206) : une activité du lundi ou du mardi suivant peut compter pour une séance de cette semaine.
+    const carried =
+      !view.activities.some((a) => a.id === b.data.activityId) &&
+      (await activities(store, ...carryRange(week))).some((a) => a.id === b.data.activityId);
+    if (!carried && !view.activities.some((a) => a.id === b.data.activityId)) {
+      return reply
+        .code(409)
+        .send({ error: 'Activité introuvable dans cette semaine ni le lundi ou mardi suivant' });
     }
+    // L'activité ne peut appartenir qu'à une séance : un rattachement dans sa propre semaine est retiré.
+    if (carried) await forgetActivity(store, addDays(week, 7), b.data.activityId, clock.now());
     await setLink(store, week, session.key, b.data.activityId, clock.now());
     return weekView(store, week, clock.today());
   });

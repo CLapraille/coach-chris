@@ -55,6 +55,11 @@ export async function todayView(store: Store, today: string): Promise<TodayView>
       Promise.all(historyWeeks.map((w) => readLinks(store, w))),
     ]);
   const block = await blockView(store, plan, today);
+  // Activités prêtées à la semaine précédente (séance rattrapée, D206) : comptées le dimanche de cette semaine-là.
+  const lentToPrevious = (week.lent ?? []).map((l) => ({
+    ...l.activity,
+    startLocal: `${addDays(monday, -1)}${l.activity.startLocal.slice(10)}`,
+  }));
   const lastNight = nights.at(-1);
   const yesterday = nights.at(-2);
 
@@ -115,12 +120,12 @@ export async function todayView(store: Store, today: string): Promise<TodayView>
     },
     volume: volume(
       week.sessions,
-      [...history, ...week.activities],
+      [...history, ...lentToPrevious, ...week.activities],
       campusOnly,
       monday,
       today,
       // Course : temps couru, sans la marche d'échauffement et de retour au calme (D180).
-      await runningById(store, [...history, ...week.activities]),
+      await runningById(store, [...history, ...lentToPrevious, ...week.activities]),
     ),
     week,
     evenings: await eveningSlots(store, week.sessions, weekDays(monday), today),

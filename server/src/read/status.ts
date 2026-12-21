@@ -11,6 +11,7 @@ import type { Doc, Store } from '../store/store.ts';
 import type { SyncOrigin, SyncOutcome } from '../sync/sync.ts';
 import { activeGoal, activities, night, planWeek, weighIns } from './cache.ts';
 import { readLinks } from './links.ts';
+import { weekActivities } from './carryover.ts';
 
 type LogDoc = Doc & {
   source: SourceName;
@@ -69,9 +70,8 @@ export async function dataStatus(store: Store, today: string): Promise<DataStatu
   const sessions = plan?.sessions.filter((s) => s.status !== 'skipped') ?? [];
   // Plan Claude : une séance rattachée à une activité de la semaine est faite (D175).
   const monday = mondayOf(today);
-  const weekActs = acts.filter(
-    (a) => a.startLocal.slice(0, 10) >= monday && a.startLocal.slice(0, 10) <= addDays(monday, 6),
-  );
+  // Sans les activités prêtées à la semaine précédente (séance rattrapée, D206).
+  const weekActs = (await weekActivities(store, monday)).acts;
   const matched = new Set(
     matchWeek(sessions, weekActs, currentKeys(links, sessions)).matches.map((m) => m.sessionKey),
   );

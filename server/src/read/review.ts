@@ -18,6 +18,7 @@ import {
 } from '../plan/claude.ts';
 import type { Doc, Store } from '../store/store.ts';
 import { activities, night } from './cache.ts';
+import { weekActivities } from './carryover.ts';
 import { runningMinutes } from './running.ts';
 import { readCheckins } from './checkin.ts';
 import { weekData } from './week.ts';
@@ -66,7 +67,8 @@ export async function reviewView(
     weekData(store, week, today),
     readCheckins(store, week, addDays(week, 6)),
     readCheckins(store, nextWeek, addDays(nextWeek, 6)),
-    activities(store, week, addDays(week, 6)),
+    // Avec la séance rattrapée le lundi ou le mardi suivant (D206).
+    weekActivities(store, week).then((w) => w.acts),
     activities(store, addDays(week, -21), addDays(week, -1)),
   ]);
   const doneByIndex = new Set(view.sessions.filter((s) => s.match).map((s) => s.index));

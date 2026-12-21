@@ -144,6 +144,13 @@ export interface WeekView {
   readiness: Record<string, number | null>;
   /** Routines de mobilité cochées, par jour. */
   routines: Record<string, Record<Slot, boolean>>;
+  /** Activités de la semaine rattachées à une séance de la semaine précédente (D206). */
+  lent?: { activity: CachedActivity; week: string; sessionKey: string; title: string }[];
+  /**
+   * Séances de la semaine précédente encore ouvertes, auxquelles une activité du lundi ou du mardi peut être
+   * rattachée (D206) ; présent seulement quand une telle activité est hors plan.
+   */
+  previousOpen?: { week: string; sessions: WeekSession[] };
 }
 
 /** Tour Garmin pour l'affichage (get_activity_splits). */
