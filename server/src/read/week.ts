@@ -16,7 +16,8 @@ import {
   findSession,
 } from '@coach-chris/domain';
 import type { Doc, Store } from '../store/store.ts';
-import { activities, night, planWeek, type PlanWeek } from './cache.ts';
+import { night, planWeek, type PlanWeek } from './cache.ts';
+import { CARRY_DAYS, weekActivities } from './carryover.ts';
 import { readLinks } from './links.ts';
 import { routineLogs } from './mobility.ts';
 
@@ -56,14 +57,14 @@ export async function weekData(
   withEve = true,
 ): Promise<WeekData> {
   const days = weekDays(start);
-  const [plan, acts, saved, nights, logs, pushes, eve, links] = await Promise.all([
+  const [plan, { acts, lent }, saved, nights, logs, pushes, before, links] = await Promise.all([
     planWeek(store, start),
-    activities(store, start, days[6]!),
+    weekActivities(store, start),
     store.get<PlacementDoc>('user', start, KIND),
     Promise.all(days.map((d) => night(store, d))),
     routineLogs(store),
     store.list<PushDoc>('ops', PUSH_KIND),
-    withEve ? eveOf(store, start, today) : undefined,
+    withEve ? previousWeek(store, start, today) : undefined,
     readLinks(store, start),
   ]);
   const sessions = plan?.sessions ?? [];
@@ -74,7 +75,15 @@ export async function weekData(
   const { matches, offPlan } = matchWeek(sessions, acts, currentKeys(links, sessions));
   const matchByKey = new Map(matches.map((m) => [m.sessionKey, m]));
 
-  const done = Object.fromEntries(matches.map((m) => [m.sessionKey, m.day]));
+  const eve = before?.eve;
+  // Séance rattrapée la semaine suivante (D206) : elle reste affichée à son jour prévu dans sa semaine.
+  const done = Object.fromEntries(
+    matches.map((m) => {
+      if (days.includes(m.day)) return [m.sessionKey, m.day];
+      const s = sessions.find((x) => x.key === m.sessionKey);
+      return [m.sessionKey, s?.day && days.includes(s.day) ? s.day : days[6]!];
+    }),
+  );
   // On ne place rien dans le passé : à partir d'aujourd'hui, ou du lundi pour une semaine à venir.
   const from = today > start ? today : start;
   // Un placement manuel reste valable tant que la séance est à faire et que son jour n'est pas passé.
@@ -154,23 +163,46 @@ export async function weekData(
       ]),
     ),
   };
+  if (before) {
+    const prev = before.view;
+    if (lent.length) {
+      view.lent = lent.map((l) => ({
+        ...l,
+        title: prev.sessions.find((s) => s.key === l.sessionKey)?.displayName ?? 'Séance',
+      }));
+    }
+    // Une activité hors plan du lundi ou du mardi peut rattraper une séance restée ouverte la semaine d'avant.
+    const carry = addDays(start, CARRY_DAYS - 1);
+    const open = prev.sessions.filter((s) => !s.match && s.status === 'todo');
+    if (open.length && view.offPlan.some((a) => a.startLocal.slice(0, 10) <= carry)) {
+      view.previousOpen = { week: prev.start, sessions: open };
+    }
+  }
   return { view, plan };
 }
 
 /**
- * Veille du lundi (D145) : le dimanche précédent tel que la semaine précédente le montre (séance faite ou
- * placée, activité Garmin hors plan). Cette semaine-là est lue sans sa propre veille, pour ne pas remonter le temps.
+ * Semaine précédente, lue sans sa propre veille pour ne pas remonter le temps : la veille du lundi (D145), le
+ * dimanche tel qu'elle le montre (séance faite ou placée, activité Garmin hors plan), et ses séances encore
+ * ouvertes pour un rattrapage (D206).
  */
-async function eveOf(store: Store, start: string, today: string): Promise<Eve> {
+async function previousWeek(
+  store: Store,
+  start: string,
+  today: string,
+): Promise<{ eve: Eve; view: WeekView }> {
   const day = addDays(start, -1);
   const { view } = await weekData(store, addDays(start, -7), today, false);
   const sessions = view.sessions.filter((s) => s.day === day && s.status !== 'skipped');
   return {
-    day,
-    run:
-      sessions.some((s) => s.sport === 'run') ||
-      view.activities.some((a) => a.startLocal.slice(0, 10) === day && activitySport(a.type) === 'run'),
-    legs: sessions.some((s) => s.legs),
+    view,
+    eve: {
+      day,
+      run:
+        sessions.some((s) => s.sport === 'run') ||
+        view.activities.some((a) => a.startLocal.slice(0, 10) === day && activitySport(a.type) === 'run'),
+      legs: sessions.some((s) => s.legs),
+    },
   };
 }
 

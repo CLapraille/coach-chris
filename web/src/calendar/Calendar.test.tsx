@@ -131,3 +131,44 @@ it('plan Campus : pas de « faite sans montre » (validation dans Campus)', asyn
   await screen.findByRole('heading', { name: 'Semaine du 5 octobre' });
   expect(screen.queryByRole('combobox', { name: /faite sans montre/ })).toBeNull();
 });
+
+it('activité du lundi : rattrapage d’une séance de la semaine précédente (D206)', async () => {
+  const monday = { id: '888', startLocal: '2026-10-05 08:00:00', type: 'running', durationS: 3100 };
+  week.activities = [monday];
+  week.offPlan = [monday];
+  week.previousOpen = {
+    week: '2026-09-28',
+    sessions: [
+      {
+        ...week.sessions[0]!,
+        key: '2026-09-28#1#longue',
+        displayName: 'Sortie longue',
+        name: 'longue',
+        day: '2026-10-04',
+      },
+    ],
+  };
+  render(<Calendar onOpenSession={() => {}} />);
+  const select = await screen.findByRole('combobox', { name: /Rattacher .* à une séance/ });
+  expect(select.querySelector('optgroup')?.getAttribute('label')).toBe('Semaine précédente (rattrapage)');
+  fireEvent.change(select, { target: { value: 'prev:2026-09-28#1#longue' } });
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith('/links'))).toBe(true));
+  expect(calls.find((c) => c.url.endsWith('/links'))).toMatchObject({
+    url: '/api/calendar/week/2026-09-28/links',
+    init: { method: 'PUT', body: JSON.stringify({ sessionKey: '2026-09-28#1#longue', activityId: '888' }) },
+  });
+});
+
+it('activité prêtée à la semaine précédente : affichée et détachable (D206)', async () => {
+  const monday = { id: '888', startLocal: '2026-10-05 08:00:00', type: 'running', durationS: 3100 };
+  week.lent = [
+    { activity: monday, week: '2026-09-28', sessionKey: '2026-09-28#1#longue', title: 'Sortie longue' },
+  ];
+  render(<Calendar onOpenSession={() => {}} />);
+  expect(await screen.findByText(/compte pour « Sortie longue », semaine du 28\/09/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Détacher' }));
+  await waitFor(() => expect(calls.some((c) => c.init?.method === 'DELETE')).toBe(true));
+  expect(calls.find((c) => c.init?.method === 'DELETE')!.url).toBe(
+    `/api/calendar/week/2026-09-28/links/${encodeURIComponent('2026-09-28#1#longue')}`,
+  );
+});

@@ -18,6 +18,7 @@ import {
   plannedMinutes,
   plannedTotalS,
   sessionLabel,
+  shortDate,
   weekdayShort,
 } from '../format.ts';
 
@@ -61,13 +62,16 @@ export function Week({
   const reset = () => call(`/calendar/week/${week.start}/placement`, { method: 'DELETE' });
   // Rattachement à la main (D177) : séances pas encore rattachées, même sport d'abord.
   const linkable = active.filter((s) => !s.match);
-  const link = (sessionKey: string, activityId: string) =>
-    call(`/calendar/week/${week.start}/links`, {
+  // Rattrapage (D206) : le rattachement s'enregistre dans la semaine de la séance, la précédente le cas échéant.
+  const link = (sessionKey: string, activityId: string, start = week.start) =>
+    call(`/calendar/week/${start}/links`, {
       method: 'PUT',
       body: JSON.stringify({ sessionKey, activityId }),
     });
-  const unlink = (sessionKey: string) =>
-    call(`/calendar/week/${week.start}/links/${encodeURIComponent(sessionKey)}`, { method: 'DELETE' });
+  const unlink = (sessionKey: string, start = week.start) =>
+    call(`/calendar/week/${start}/links/${encodeURIComponent(sessionKey)}`, { method: 'DELETE' });
+  const carryEnd = week.days[1]!.day;
+  const previous = week.previousOpen;
   // Plan Claude : séance faite sans montre, marquée faite à la main (D182).
   const doneDays =
     week.plan?.source === 'claude' ? week.days.map((d) => d.day).filter((d) => d <= today) : [];
@@ -141,7 +145,8 @@ export function Week({
           ).length;
           const rd = week.readiness[day];
           const dropOk = editable && day >= today;
-          const empty = !sessions.length && !extras.length && !(walks && walkCount);
+          const lentHere = (week.lent ?? []).some((l) => l.activity.startLocal.startsWith(day));
+          const empty = !sessions.length && !extras.length && !lentHere && !(walks && walkCount);
           return (
             <div
               key={day}
@@ -204,9 +209,19 @@ export function Week({
                     key={a.id}
                     a={a}
                     sessions={week.plan ? linkable : []}
-                    onLink={(key) => void link(key, a.id)}
+                    previous={previous && a.startLocal.slice(0, 10) <= carryEnd ? previous.sessions : []}
+                    onLink={(key, prev) => void link(key, a.id, prev ? previous!.week : week.start)}
                   />
                 ))}
+                {(week.lent ?? [])
+                  .filter((l) => l.activity.startLocal.startsWith(day))
+                  .map((l) => (
+                    <LentItem
+                      key={l.activity.id}
+                      lent={l}
+                      onUnlink={() => void unlink(l.sessionKey, l.week)}
+                    />
+                  ))}
                 {walks && walkCount > 0 && (
                   <div className="it walk">
                     <div className="t">
@@ -365,15 +380,44 @@ function DoneSelect({ s, days, onDone }: { s: WeekSession; days: string[]; onDon
   );
 }
 
+/** Activité rattachée à une séance de la semaine précédente (D206) : elle compte pour celle-ci. */
+/** Préfixe des options de la semaine précédente dans « Rattacher à une séance… ». */
+const PREV = 'prev:';
+
+function LentItem({ lent, onUnlink }: { lent: NonNullable<WeekView['lent']>[number]; onUnlink: () => void }) {
+  const a = lent.activity;
+  const sport = activitySport(a.type);
+  return (
+    <div className="it extra" style={{ '--c': SPORT_COLOR[sport] } as React.CSSProperties}>
+      <div className="t">
+        <span>{a.name ?? SPORT_LABEL[sport]}</span>
+        <span className="st done">sem. préc.</span>
+      </div>
+      <div className="m">{Math.round(a.durationS / 60)} min</div>
+      <div className="it-link">
+        <span className="faint">
+          compte pour « {lent.title} », semaine du {shortDate(lent.week)}
+        </span>
+        <button type="button" className="btn small" onClick={onUnlink}>
+          Détacher
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ExtraItem({
   a,
   sessions,
+  previous,
   onLink,
 }: {
   a: CachedActivity;
   /** Séances de la semaine sans activité, auxquelles on peut la rattacher (D177). */
   sessions: WeekSession[];
-  onLink: (sessionKey: string) => void;
+  /** Séances encore ouvertes de la semaine précédente (activité du lundi ou du mardi, D206). */
+  previous: WeekSession[];
+  onLink: (sessionKey: string, previousWeek: boolean) => void;
 }) {
   const sport = activitySport(a.type);
   const sorted = [...sessions].sort((x, y) => Number(y.sport === sport) - Number(x.sport === sport));
@@ -387,12 +431,17 @@ function ExtraItem({
       <div className="m">
         {Math.round(a.durationS / 60)} min{a.avgHr !== undefined && ` · FC ${a.avgHr}`}
       </div>
-      {sorted.length > 0 && (
+      {sorted.length + previous.length > 0 && (
         <select
           className="it-link-select"
           aria-label={`Rattacher ${name} à une séance`}
           value=""
-          onChange={(e) => e.target.value && onLink(e.target.value)}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (!v) return;
+            if (v.startsWith(PREV)) onLink(v.slice(PREV.length), true);
+            else onLink(v, false);
+          }}
         >
           <option value="">Rattacher à une séance…</option>
           {sorted.map((s) => (
@@ -402,6 +451,19 @@ function ExtraItem({
               {s.sport !== sport ? ` (${SPORT_LABEL[s.sport].toLowerCase()})` : ''}
             </option>
           ))}
+          {previous.length > 0 && (
+            <optgroup label="Semaine précédente (rattrapage)">
+              {[...previous]
+                .sort((x, y) => Number(y.sport === sport) - Number(x.sport === sport))
+                .map((s) => (
+                  <option key={s.key} value={PREV + s.key}>
+                    {sessionLabel(s)}
+                    {s.day ? ` · ${weekdayShort(s.day)}` : ''}
+                    {s.sport !== sport ? ` (${SPORT_LABEL[s.sport].toLowerCase()})` : ''}
+                  </option>
+                ))}
+            </optgroup>
+          )}
         </select>
       )}
     </div>

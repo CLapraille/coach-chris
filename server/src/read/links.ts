@@ -61,6 +61,13 @@ export async function setWithoutWatch(
   await save(store, week, links, now);
 }
 
+/** Retire tout rattachement de la semaine vers cette activité (rattrapée par la semaine précédente, D206). */
+export async function forgetActivity(store: Store, week: string, activityId: string, now: string) {
+  const links = await readLinks(store, week);
+  const kept = Object.fromEntries(Object.entries(links).filter(([, id]) => id !== activityId));
+  if (Object.keys(kept).length !== Object.keys(links).length) await save(store, week, kept, now);
+}
+
 export async function removeLink(store: Store, week: string, sessionKey: string, now: string) {
   // Une marque enregistrée sous une ancienne clé de la même séance part aussi (D189).
   const links = Object.fromEntries(
