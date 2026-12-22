@@ -34,10 +34,13 @@ function recorder(responses: Record<string, (args: Record<string, unknown>) => u
   return { mcp, calls };
 }
 
-function setup(upload: () => unknown = () => ({ success: true, activity_id: 42 })) {
+function setup(
+  upload: () => unknown = () => ({ success: true, activity_id: 42 }),
+  list: () => unknown = () => ({ rides: [RIDE] }),
+) {
   const store = new MemoryStore();
   const whoosh = recorder({
-    listActivities: () => ({ rides: [RIDE] }),
+    listActivities: list,
     downloadActivityFile: () => ({ fileId: 'f1', fit: Buffer.from(FIT).toString('base64') }),
   });
   const garmin = recorder({ upload_activity_fit: upload });
@@ -135,5 +138,32 @@ it('échec Garmin : message lisible, sortie toujours proposée', async () => {
   expect(c.json().ok).toBe(false);
   expect(c.json().message).toMatch(/API Error 500/);
   expect((await t.preview()).statusCode).toBe(200);
+  await t.app.close();
+});
+
+it('erreur de MyWhoosh à l’aperçu : sa cause s’affiche, pas « Internal Server Error » (D207)', async () => {
+  const t = setup(undefined, () => {
+    throw new Error('fetch failed');
+  });
+  const p = await t.preview();
+  expect(p.statusCode).toBe(502);
+  expect(p.json().error).toBe('MyWhoosh : fetch failed');
+  await t.app.close();
+});
+
+it('sortie toute récente sans fichier FIT : le dire, sans proposer une sortie plus ancienne (D207)', async () => {
+  const older = { ...RIDE, id: 'r0', startDatetime: '2026-11-20T07:00:00Z', activityFileId: 'f0' };
+  const t = setup(undefined, () => ({ rides: [{ ...RIDE, activityFileId: null }, older] }));
+  const p = await t.preview();
+  expect(p.statusCode).toBe(409);
+  expect(p.json().error).toMatch(/prépare encore le fichier/);
+  await t.app.close();
+});
+
+it('heure de début MyWhoosh sans fuseau horaire : l’import passe quand même (D207)', async () => {
+  // 08:59:29 à Paris, donné sans fuseau : lu comme 08:59:29 UTC, une heure d'écart avec le fichier.
+  const t = setup(undefined, () => ({ rides: [{ ...RIDE, startDatetime: '2026-11-24T08:59:29' }] }));
+  const c = await t.confirm((await t.preview()).json().token);
+  expect(c.json()).toMatchObject({ ok: true });
   await t.app.close();
 });

@@ -175,16 +175,29 @@ export class Actions {
   }
 
   async preview(req: ActionRequest): Promise<ActionPreview> {
-    const built =
-      req.type === 'campus.complete'
-        ? await this.completePreview(req.sessionKey)
-        : req.type === 'garmin.push'
-          ? await this.pushPreview(req.sessionKey)
-          : req.type === 'mywhoosh.upload'
-            ? await this.whooshPreview(req.sessionKey)
-            : req.type === 'mywhoosh.import'
-              ? await this.whooshImportPreview()
-              : await this.annotatePreview(req.activityId, req.changes);
+    let built;
+    try {
+      built =
+        req.type === 'campus.complete'
+          ? await this.completePreview(req.sessionKey)
+          : req.type === 'garmin.push'
+            ? await this.pushPreview(req.sessionKey)
+            : req.type === 'mywhoosh.upload'
+              ? await this.whooshPreview(req.sessionKey)
+              : req.type === 'mywhoosh.import'
+                ? await this.whooshImportPreview()
+                : await this.annotatePreview(req.activityId, req.changes);
+    } catch (e) {
+      // Une erreur d'un service (MCP injoignable, session expirée, réponse inattendue) remonte avec son message,
+      // au lieu d'un « Internal Server Error » muet (D207).
+      if (e instanceof ActionError) throw e;
+      const label = req.type.startsWith('mywhoosh')
+        ? 'MyWhoosh'
+        : req.type.startsWith('campus')
+          ? 'Campus'
+          : 'Garmin';
+      throw new ActionError(`${label} : ${e instanceof Error ? e.message : String(e)}`, 502);
+    }
     const exp = Date.parse(this.deps.clock.now()) + TTL_MS;
     const signed: Signed = { id: randomUUID(), exp, type: req.type, ...built.signed };
     const body = b64(JSON.stringify(signed));
@@ -599,7 +612,17 @@ export class Actions {
     const since = Date.parse(clock.now()) - WHOOSH_IMPORT_DAYS * 86_400_000;
     const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
     const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined);
-    const rides = (listed?.rides ?? []).filter((r) => r.id !== undefined && str(r.activityFileId));
+    const all = (listed?.rides ?? []).filter((r) => r.id !== undefined);
+    // Juste après une séance, MyWhoosh liste la sortie avant d'avoir produit son fichier FIT (D207) : on le dit,
+    // plutôt que de l'ignorer et de proposer une sortie plus ancienne à la place.
+    const newest = all.find((r) => !imported.has(String(r.id)));
+    if (newest && !str(newest.activityFileId)) {
+      throw new ActionError(
+        'MyWhoosh prépare encore le fichier de ta dernière sortie : réessaie dans quelques minutes',
+        409,
+      );
+    }
+    const rides = all.filter((r) => str(r.activityFileId));
     const startOf = (r: WhooshRide) => {
       const s = str(r.startDatetime);
       return s && Number.isFinite(Date.parse(s)) ? new Date(Date.parse(s)).toISOString() : undefined;
@@ -682,7 +705,11 @@ export class Actions {
       if (e instanceof FitError) throw new Error(`Fichier MyWhoosh illisible : ${e.message}`, { cause: e });
       throw e;
     }
-    if (imp.startUtc && Math.abs(Date.parse(fix.startUtc) - Date.parse(imp.startUtc)) > 5 * 60_000) {
+    // Début du fichier et de l'aperçu à ±5 min ; un écart d'heures pleines (heure de la liste MyWhoosh sans fuseau
+    // horaire) est toléré (D207).
+    const gap = Math.abs(Date.parse(fix.startUtc) - (imp.startUtc ? Date.parse(imp.startUtc) : NaN));
+    const off = gap % 3_600_000;
+    if (imp.startUtc && (gap > 3 * 3_600_000 || Math.min(off, 3_600_000 - off) > 5 * 60_000)) {
       throw new Error('Le fichier téléchargé ne correspond pas à la sortie de l’aperçu');
     }
     const res = await this.source('garmin').call<{
