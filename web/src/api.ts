@@ -92,9 +92,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    // Erreur imprévue du serveur (Fastify : error « Internal Server Error », message = la cause) : la cause
+    // s'affiche plutôt que le libellé générique (D207).
+    const generic = typeof body.error === 'string' && /^internal server error$/i.test(body.error);
     throw new ApiError(
       res.status,
-      typeof body.error === 'string' ? body.error : `Erreur ${res.status}`,
+      generic && typeof body.message === 'string'
+        ? `Erreur du serveur : ${body.message}`
+        : typeof body.error === 'string'
+          ? body.error
+          : `Erreur ${res.status}`,
       body,
     );
   }
