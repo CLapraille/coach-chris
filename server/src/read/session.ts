@@ -16,7 +16,7 @@ import type { McpCaller } from '../mcp/client.ts';
 import type { PlanWeek } from './cache.ts';
 import type { Store } from '../store/store.ts';
 import { activityDetail } from '../sync/sync.ts';
-import { garminLogStatus } from '../actions/autolog.ts';
+import { garminLogStatus, planLogStatus } from '../actions/autolog.ts';
 import { readSettings } from '../plan/claude.ts';
 import { readCheckin } from './checkin.ts';
 import { weekData } from './week.ts';
@@ -51,6 +51,9 @@ export async function sessionView(
   if (claude) {
     out.claude = claude.content;
     if (claude.checkin) out.checkin = claude.checkin;
+    // Renfo ou mobilité faite sans montre → activité Garmin à la synchro suivante (D208).
+    const garminLog = await planLogStatus(store, plan, planned, session);
+    if (garminLog) out.garminLog = garminLog;
   } else {
     // Création « Musculation » dans Garmin : déclenchée par la validation Campus (D148), donc Campus seulement.
     const garminLog = planned && (await garminLogStatus(store, planned, session));

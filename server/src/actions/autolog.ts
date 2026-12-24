@@ -2,6 +2,8 @@ import {
   activitySport,
   addDays,
   manualStrength,
+  manualPlanActivity,
+  type PlanActivityKind,
   mondayOf,
   type GarminLogStatus,
   type PlannedSession,
@@ -10,6 +12,7 @@ import {
 import type { McpCaller } from '../mcp/client.ts';
 import { pushId, weekData } from '../read/week.ts';
 import type { Doc, Store } from '../store/store.ts';
+import type { PlanWeek } from '../read/cache.ts';
 import { writeFailure } from '../sync/garmin.ts';
 import type { Clock } from '../sync/sync.ts';
 
@@ -68,6 +71,29 @@ async function pass(
     const { view, plan } = await weekData(store, start, today, false);
     for (const s of plan?.sessions ?? []) {
       const ws = view.sessions.find((x) => x.key === s.key);
+      // Plan Claude (D208) : séance de renfo ou de mobilité marquée « faite sans montre ». L'utilisateur a dit
+      // qu'il n'y a pas d'activité de la montre : pas de délai d'attente.
+      if (s.source === 'claude') {
+        const kind = planActivityKind(plan, s);
+        const m = ws?.match;
+        if (!kind || m?.method !== 'manual' || m.activityId) continue;
+        const req = manualPlanActivity({
+          kind,
+          day: m.day,
+          displayName: s.displayName,
+          durationMin: s.durationMin,
+          ...(s.extraMin && { extraMin: s.extraMin }),
+        });
+        if (!req) continue;
+        const same = (type: string) =>
+          kind === 'strength' ? activitySport(type) === 'strength' : /mobility|yoga/.test(type);
+        if (view.activities.some((a) => a.startLocal.startsWith(req.date) && same(a.type))) continue;
+        const id = pushId(s.key);
+        const prev = await store.get<StrengthLogDoc>('ops', id, STRENGTH_LOG_KIND);
+        if (prev?.activityId || (prev?.attempts ?? 0) >= MAX_ATTEMPTS) continue;
+        await create(store, garmin, clock, s.key, req, id, prev?.attempts ?? 0);
+        continue;
+      }
       if (s.sport !== 'strength' || s.status !== 'done' || !s.completedAtUtc || ws?.match?.activityId)
         continue;
       const done = Date.parse(`${s.completedAtUtc.replace(' ', 'T')}:00Z`);
@@ -97,16 +123,20 @@ async function create(
   attempts: number,
 ): Promise<void> {
   const at = clock.now();
-  let failure: string | null;
+  let failure: string | null = null;
   let activityId: string | undefined;
-  try {
-    const raw = await garmin.call('create_manual_activity', { ...req }, { write: true });
-    const result = typeof raw === 'string' && raw.startsWith('{') ? (JSON.parse(raw) as unknown) : raw;
-    failure = writeFailure(result);
-    const created = (result as { activity?: { activityId?: unknown } } | null)?.activity?.activityId;
-    if (!failure && created !== undefined) activityId = String(created);
-  } catch (e) {
-    failure = e instanceof Error ? e.message : String(e);
+  // Mobilité (D208) : le type « mobility » n'existe pas sur tous les comptes Garmin ; en repli, « yoga ».
+  for (const type_key of req.type_key === 'mobility' ? (['mobility', 'yoga'] as const) : [req.type_key]) {
+    try {
+      const raw = await garmin.call('create_manual_activity', { ...req, type_key }, { write: true });
+      const result = typeof raw === 'string' && raw.startsWith('{') ? (JSON.parse(raw) as unknown) : raw;
+      failure = writeFailure(result);
+      const created = (result as { activity?: { activityId?: unknown } } | null)?.activity?.activityId;
+      if (!failure && created !== undefined) activityId = String(created);
+    } catch (e) {
+      failure = e instanceof Error ? e.message : String(e);
+    }
+    if (!failure) break;
   }
   await store.upsert('ops', {
     id,
@@ -131,10 +161,41 @@ async function create(
     type: 'garmin.strength-log',
     title: `${req.activity_name} dans Garmin (${req.date} ${req.start_time}, ${req.duration_minutes} min)`,
     outcome: failure ? 'error' : 'ok',
-    message: failure ?? 'Activité « Musculation » créée dans Garmin.',
+    message:
+      failure ??
+      `Activité « ${req.type_key === 'strength_training' ? 'Musculation' : 'Mobilité'} » créée dans Garmin.`,
     tools: ['create_manual_activity'],
     ttl: LOG_TTL_S,
   });
+}
+
+/** Séance du plan Claude qui devient une activité Garmin une fois faite sans montre (D208), selon son sport. */
+export function planActivityKind(
+  plan: PlanWeek | undefined,
+  s: PlannedSession,
+): PlanActivityKind | undefined {
+  const raw = plan?.claude?.week.sessions[s.index];
+  if (!raw || raw.role === 'flexible') return undefined;
+  return raw.sport === 'renfo' ? 'strength' : raw.sport === 'mobilite' ? 'mobility' : undefined;
+}
+
+/** Plan Claude (D208) : où en est l'activité Garmin d'une séance de renfo ou de mobilité. */
+export async function planLogStatus(
+  store: Store,
+  plan: PlanWeek | undefined,
+  planned: PlannedSession,
+  session: WeekSession,
+): Promise<GarminLogStatus | undefined> {
+  const kind = planActivityKind(plan, planned);
+  if (!kind) return undefined;
+  const label = kind === 'strength' ? 'Musculation' : 'Mobilité';
+  if (session.match?.activityId) return { state: 'linked' };
+  if (session.match?.method !== 'manual') return { state: 'no-watch-todo', label };
+  const doc = await store.get<StrengthLogDoc>('ops', pushId(planned.key), STRENGTH_LOG_KIND);
+  if (doc?.activityId) return { state: 'created', name: doc.name ?? label };
+  if (doc && doc.attempts >= MAX_ATTEMPTS)
+    return { state: 'failed', message: doc.message ?? 'Garmin a refusé la création' };
+  return { state: 'no-watch-pending', label };
 }
 
 /** État affiché dans le détail d'une séance de renforcement (D152) : la création n'est plus silencieuse. */

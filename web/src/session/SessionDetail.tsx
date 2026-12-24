@@ -214,6 +214,7 @@ function Detail({ view, onBack, reload }: { view: SessionView; onBack: () => voi
             <>
               <ClaudeAct view={view} content={view.claude} onAct={setAction} />
               <WithoutWatchAct view={view} onChanged={reload} />
+              {view.garminLog && <GarminLog status={view.garminLog} />}
             </>
           ) : (
             <>
@@ -782,17 +783,21 @@ function WithoutWatchAct({ view, onChanged }: { view: SessionView; onChanged: ()
 /** Renforcement → activité « Musculation » dans Garmin (D148) : où en est la création automatique (D152). */
 function GarminLog({ status }: { status: NonNullable<SessionView['garminLog']> }) {
   const text =
-    status.state === 'planned'
-      ? 'Une fois la séance validée dans Campus, une activité « Musculation » est créée dans Garmin (1 h après, si la montre n’en a pas enregistré).'
-      : status.state === 'waiting'
-        ? `Activité « Musculation » créée dans Garmin à la première ouverture de l’app après ${clock(status.after)} (délai laissé à une activité de la montre).`
-        : status.state === 'created'
-          ? `Activité « ${status.name} » créée dans Garmin.`
-          : status.state === 'linked'
-            ? 'Activité de renforcement présente dans Garmin et rattachée à la séance.'
-            : status.state === 'failed'
-              ? `Création dans Garmin abandonnée après 3 essais : ${status.message}`
-              : 'Validée avant la mise en service de la création automatique : rien n’est créé dans Garmin.';
+    status.state === 'no-watch-todo'
+      ? `Faite sans montre ? Marque-la comme telle : une activité « ${status.label} » est alors créée dans Garmin. Faite avec la montre, elle se rattache toute seule.`
+      : status.state === 'no-watch-pending'
+        ? `Activité « ${status.label} » créée dans Garmin à la prochaine synchro (ouverture de l’app ou synchro du jour).`
+        : status.state === 'planned'
+          ? 'Une fois la séance validée dans Campus, une activité « Musculation » est créée dans Garmin (1 h après, si la montre n’en a pas enregistré).'
+          : status.state === 'waiting'
+            ? `Activité « Musculation » créée dans Garmin à la première ouverture de l’app après ${clock(status.after)} (délai laissé à une activité de la montre).`
+            : status.state === 'created'
+              ? `Activité « ${status.name} » créée dans Garmin.`
+              : status.state === 'linked'
+                ? 'Activité présente dans Garmin et rattachée à la séance.'
+                : status.state === 'failed'
+                  ? `Création dans Garmin abandonnée après 3 essais : ${status.message}`
+                  : 'Validée avant la mise en service de la création automatique : rien n’est créé dans Garmin.';
   return (
     <div className="act">
       <h3>Garmin</h3>

@@ -165,7 +165,8 @@ export function annotationChanges(
 
 /** Activité Garmin « Musculation » saisie à la main pour une séance de renforcement faite sans la montre (D148). */
 export interface ManualStrength {
-  type_key: 'strength_training';
+  /** `strength_training` (Musculation) ; `mobility` ou, en repli, `yoga` pour une séance de mobilité (D208). */
+  type_key: 'strength_training' | 'mobility' | 'yoga';
   /** Jour et heure de début, à Paris. */
   date: string;
   start_time: string;
@@ -207,6 +208,34 @@ export function manualStrength(s: {
     start_time: `${parts.hour}:${parts.minute}`,
     duration_minutes: s.durationMin,
     activity_name: `${APP_PREFIX}Renfo ${sessionShort(s.name) ?? s.displayName}`,
+    time_zone: 'Europe/Paris',
+  };
+}
+
+/** Séance du plan Claude faite sans montre (D208) : renforcement ou mobilité. */
+export type PlanActivityKind = 'strength' | 'mobility';
+/** Heure de début donnée à une séance faite sans montre : la séance du soir, jour enregistré dans l'app. */
+export const NO_WATCH_START = '19:00';
+
+/**
+ * Activité Garmin d'une séance du plan Claude marquée « faite sans montre » (D182, D208) : Musculation pour le
+ * renforcement, Mobilité pour la mobilité, le jour marqué, durée prévue échauffement et retour au calme compris.
+ */
+export function manualPlanActivity(s: {
+  kind: PlanActivityKind;
+  day: string;
+  displayName: string;
+  durationMin: number;
+  extraMin?: number;
+}): ManualStrength | null {
+  const minutes = s.durationMin + (s.extraMin ?? 0);
+  if (minutes <= 0) return null;
+  return {
+    type_key: s.kind === 'strength' ? 'strength_training' : 'mobility',
+    date: s.day,
+    start_time: NO_WATCH_START,
+    duration_minutes: minutes,
+    activity_name: `${APP_PREFIX}${s.kind === 'strength' ? 'Renfo' : 'Mobilité'} ${s.displayName}`,
     time_zone: 'Europe/Paris',
   };
 }
