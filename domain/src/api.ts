@@ -207,6 +207,8 @@ export interface SessionView {
  */
 export type GarminLogStatus =
   | { state: 'planned' | 'linked' | 'before' }
+  /** Plan Claude (D208) : à marquer « faite sans montre », ou marquée et créée à la synchro suivante. */
+  | { state: 'no-watch-todo' | 'no-watch-pending'; label: string }
   | { state: 'waiting'; after: string }
   | { state: 'created'; name: string }
   | { state: 'failed'; message: string };
